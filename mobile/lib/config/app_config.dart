@@ -9,10 +9,10 @@ class AppConfig {
   );
   static const apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8080',
+    defaultValue: 'https://hit-me-up-t7yt.onrender.com',
   );
   static const wsBaseUrl = String.fromEnvironment(
     'WS_BASE_URL',
-    defaultValue: 'ws://10.0.2.2:8080',
+    defaultValue: 'wss://hit-me-up-t7yt.onrender.com',
   );
 }

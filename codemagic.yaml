@@ -9,8 +9,8 @@ workflows:
       vars:
         SUPABASE_URL: "https://llwlwuksyatsnnrqkprl.supabase.co"
         SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxsd2x3dWtzeWF0c25ucnFrcHJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxOTk2OTUsImV4cCI6MjExMjc3NTY5NX0.umt81q0q_XIqb7zzDJa4z2mWyiqArOICdXNELC6RCLM"
-        API_BASE_URL: "https://hitmeup-rust-backend.onrender.com"
-        WS_BASE_URL: "wss://hitmeup-rust-backend.onrender.com"
+        API_BASE_URL: "https://hit-me-up-t7yt.onrender.com"
+        WS_BASE_URL: "wss://hit-me-up-t7yt.onrender.com"
     scripts:
       - name: Prepare Android project & dependencies
         script: |
@@ -19,7 +19,7 @@ workflows:
             flutter create . --platforms=android --org com.openqris.otterchat
           fi
           flutter pub get
-      - name: Build lightweight Play Store App Bundle (.aab)
+      - name: Build lightweight Play Store App Bundle (.aab) and Test APK (.apk)
         script: |
           cd mobile
           flutter build appbundle --release \
@@ -29,8 +29,16 @@ workflows:
             --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY \
             --dart-define=API_BASE_URL=$API_BASE_URL \
             --dart-define=WS_BASE_URL=$WS_BASE_URL
+          flutter build apk --release \
+            --obfuscate \
+            --split-debug-info=build/symbols \
+            --dart-define=SUPABASE_URL=$SUPABASE_URL \
+            --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY \
+            --dart-define=API_BASE_URL=$API_BASE_URL \
+            --dart-define=WS_BASE_URL=$WS_BASE_URL
     artifacts:
       - mobile/build/app/outputs/bundle/release/*.aab
+      - mobile/build/app/outputs/flutter-apk/*.apk
 
   ios-release-free:
     name: iOS App Store Build - Free Tier (macOS)
@@ -42,8 +50,8 @@ workflows:
       vars:
         SUPABASE_URL: "https://llwlwuksyatsnnrqkprl.supabase.co"
         SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxsd2x3dWtzeWF0c25ucnFrcHJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxOTk2OTUsImV4cCI6MjExMjc3NTY5NX0.umt81q0q_XIqb7zzDJa4z2mWyiqArOICdXNELC6RCLM"
-        API_BASE_URL: "https://hitmeup-rust-backend.onrender.com"
-        WS_BASE_URL: "wss://hitmeup-rust-backend.onrender.com"
+        API_BASE_URL: "https://hit-me-up-t7yt.onrender.com"
+        WS_BASE_URL: "wss://hit-me-up-t7yt.onrender.com"
     scripts:
       - name: Prepare iOS project & dependencies
         script: |
