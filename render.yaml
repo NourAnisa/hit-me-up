@@ -16,3 +16,13 @@ services:
         sync: false
       - key: SUPABASE_JWT_SECRET
         sync: false
+
+  - type: web
+    name: hit-me-up-web
+    runtime: static
+    buildCommand: bash mobile/build_web.sh
+    staticPublishPath: mobile/build/web
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
