@@ -45,6 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let app = Router::new()
         .route("/healthz", get(routes::health::healthz))
+        .route("/auth/verified", get(routes::health::auth_verified))
         .route("/ws", get(ws::ws_handler))
         // Profile & Discovery
         .route(
