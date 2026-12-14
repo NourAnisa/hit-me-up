@@ -7,8 +7,8 @@ workflows:
       flutter: stable
       java: 17
       vars:
-        SUPABASE_URL: "https://YOUR-PROJECT-REF.supabase.co"
-        SUPABASE_ANON_KEY: "YOUR-SUPABASE-ANON-KEY"
+        SUPABASE_URL: "https://llwlwuksyatsnnrqkprl.supabase.co"
+        SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxsd2x3dWtzeWF0c25ucnFrcHJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxOTk2OTUsImV4cCI6MjExMjc3NTY5NX0.umt81q0q_XIqb7zzDJa4z2mWyiqArOICdXNELC6RCLM"
         API_BASE_URL: "https://hitmeup-rust-backend.onrender.com"
         WS_BASE_URL: "wss://hitmeup-rust-backend.onrender.com"
     scripts:
@@ -40,8 +40,8 @@ workflows:
       flutter: stable
       xcode: latest
       vars:
-        SUPABASE_URL: "https://YOUR-PROJECT-REF.supabase.co"
-        SUPABASE_ANON_KEY: "YOUR-SUPABASE-ANON-KEY"
+        SUPABASE_URL: "https://llwlwuksyatsnnrqkprl.supabase.co"
+        SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxsd2x3dWtzeWF0c25ucnFrcHJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxOTk2OTUsImV4cCI6MjExMjc3NTY5NX0.umt81q0q_XIqb7zzDJa4z2mWyiqArOICdXNELC6RCLM"
         API_BASE_URL: "https://hitmeup-rust-backend.onrender.com"
         WS_BASE_URL: "wss://hitmeup-rust-backend.onrender.com"
     scripts:
