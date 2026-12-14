@@ -179,6 +179,14 @@ pub async fn send_message(
         .execute(&state.db)
         .await;
 
+    // Increment Hey! popularity counter when sending a Hey! greeting
+    if content.contains("Hey!") && content.len() <= 12 {
+        let _ = sqlx::query("update public.profiles set hey_count = hey_count + 1 where id = $1")
+            .bind(peer_id)
+            .execute(&state.db)
+            .await;
+    }
+
     // Push real-time event via WebSocket hub (replaces Pusher)
     let ws_event = json!({
         "type": "new_message",

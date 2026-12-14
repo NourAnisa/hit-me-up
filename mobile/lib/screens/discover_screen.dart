@@ -202,10 +202,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ? p['display_name'].toString()
               : p['username'].toString();
           final cc = (p['country_code']?.toString() ?? 'ID').trim();
+          final gender = p['gender']?.toString() ?? 'unspecified';
+          final mbti = (p['mbti']?.toString() ?? '').trim();
           final bio = (p['bio']?.toString().isNotEmpty == true)
               ? p['bio'].toString()
               : 'Hey! Let\'s chat :)';
           final sent = _heySent.contains(peerId);
+          final ringColor = gender == 'female'
+              ? Colors.pinkAccent
+              : gender == 'male'
+                  ? Colors.blueAccent
+                  : (online ? kHitMeUpOrange : Colors.blueGrey.shade200);
 
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -219,8 +226,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: online ? kHitMeUpOrange : Colors.blueGrey.shade200,
-                          width: 2,
+                          color: ringColor,
+                          width: 2.2,
                         ),
                       ),
                       child: CircleAvatar(
@@ -269,10 +276,33 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                               ),
                             ),
                           Expanded(
-                            child: Text(
-                              '$name ($cc)',
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    '$name ($cc)',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                                  ),
+                                ),
+                                if (mbti.isNotEmpty)
+                                  Container(
+                                    margin: const EdgeInsets.only(left: 5),
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                    decoration: BoxDecoration(
+                                      color: kHitMeUpNavy.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      mbti,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: kHitMeUpNavy,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                           Text(

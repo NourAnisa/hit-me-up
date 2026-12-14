@@ -31,6 +31,26 @@ pub enum WsClientEvent {
         peer_user_id: Uuid,
         game_type: String,
     },
+    // WebRTC P2P Voice Call Signaling (zero audio bandwidth on server!)
+    CallOffer {
+        peer_user_id: Uuid,
+        caller_name: String,
+        sdp: String,
+    },
+    CallAnswer {
+        peer_user_id: Uuid,
+        sdp: String,
+    },
+    CallIce {
+        peer_user_id: Uuid,
+        candidate: serde_json::Value,
+    },
+    CallEnd {
+        peer_user_id: Uuid,
+    },
+    CallReject {
+        peer_user_id: Uuid,
+    },
 }
 
 pub async fn ws_handler(
@@ -102,6 +122,52 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: Uuid) {
                             "conversation_id": conversation_id,
                             "from_user_id": user_id,
                             "game_type": game_type
+                        });
+                        state.send_to_user(peer_user_id, &out.to_string());
+                    }
+                    WsClientEvent::CallOffer {
+                        peer_user_id,
+                        caller_name,
+                        sdp,
+                    } => {
+                        let out = serde_json::json!({
+                            "type": "call_offer",
+                            "from_user_id": user_id,
+                            "caller_name": caller_name,
+                            "sdp": sdp
+                        });
+                        state.send_to_user(peer_user_id, &out.to_string());
+                    }
+                    WsClientEvent::CallAnswer { peer_user_id, sdp } => {
+                        let out = serde_json::json!({
+                            "type": "call_answer",
+                            "from_user_id": user_id,
+                            "sdp": sdp
+                        });
+                        state.send_to_user(peer_user_id, &out.to_string());
+                    }
+                    WsClientEvent::CallIce {
+                        peer_user_id,
+                        candidate,
+                    } => {
+                        let out = serde_json::json!({
+                            "type": "call_ice",
+                            "from_user_id": user_id,
+                            "candidate": candidate
+                        });
+                        state.send_to_user(peer_user_id, &out.to_string());
+                    }
+                    WsClientEvent::CallEnd { peer_user_id } => {
+                        let out = serde_json::json!({
+                            "type": "call_end",
+                            "from_user_id": user_id
+                        });
+                        state.send_to_user(peer_user_id, &out.to_string());
+                    }
+                    WsClientEvent::CallReject { peer_user_id } => {
+                        let out = serde_json::json!({
+                            "type": "call_reject",
+                            "from_user_id": user_id
                         });
                         state.send_to_user(peer_user_id, &out.to_string());
                     }

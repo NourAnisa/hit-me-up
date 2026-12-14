@@ -19,7 +19,8 @@ pub async fn get_me(
     let profile = sqlx::query_as::<_, Profile>(
         r#"
         select id, username, display_name, bio, trim(country_code) as country_code,
-               avatar_url, notifications_enabled, is_banned, last_seen_at, created_at
+               avatar_url, gender, mbti, hey_count, boosted_until,
+               notifications_enabled, is_banned, last_seen_at, created_at
         from public.profiles
         where id = $1
         "#,
@@ -43,6 +44,17 @@ pub async fn update_me(
         }
     }
 
+    if let Some(ref g) = req.gender {
+        if !matches!(g.as_str(), "male" | "female" | "other" | "unspecified") {
+            return Err(AppError::BadRequest("Invalid gender value".to_string()));
+        }
+    }
+    if let Some(ref m) = req.mbti {
+        if m.len() > 4 {
+            return Err(AppError::BadRequest("MBTI must be at most 4 characters".to_string()));
+        }
+    }
+
     let profile = sqlx::query_as::<_, Profile>(
         r#"
         update public.profiles
@@ -51,12 +63,15 @@ pub async fn update_me(
             bio = coalesce($4, bio),
             country_code = coalesce(upper($5), country_code),
             avatar_url = coalesce($6, avatar_url),
-            push_token = coalesce($7, push_token),
-            notifications_enabled = coalesce($8, notifications_enabled),
+            gender = coalesce($7, gender),
+            mbti = coalesce(upper($8), mbti),
+            push_token = coalesce($9, push_token),
+            notifications_enabled = coalesce($10, notifications_enabled),
             last_seen_at = now()
         where id = $1
         returning id, username, display_name, bio, trim(country_code) as country_code,
-                  avatar_url, notifications_enabled, is_banned, last_seen_at, created_at
+                  avatar_url, gender, mbti, hey_count, boosted_until,
+                  notifications_enabled, is_banned, last_seen_at, created_at
         "#,
     )
     .bind(auth.user_id)
@@ -65,6 +80,8 @@ pub async fn update_me(
     .bind(req.bio)
     .bind(req.country_code)
     .bind(req.avatar_url)
+    .bind(req.gender)
+    .bind(req.mbti)
     .bind(req.push_token)
     .bind(req.notifications_enabled)
     .fetch_one(&state.db)
@@ -104,7 +121,8 @@ pub async fn discover_users(
     let profiles = sqlx::query_as::<_, Profile>(
         r#"
         select p.id, p.username, p.display_name, p.bio, trim(p.country_code) as country_code,
-               p.avatar_url, p.notifications_enabled, p.is_banned, p.last_seen_at, p.created_at
+               p.avatar_url, p.gender, p.mbti, p.hey_count, p.boosted_until,
+               p.notifications_enabled, p.is_banned, p.last_seen_at, p.created_at
         from public.profiles p
         where p.id <> $1
           and p.is_banned = false
@@ -114,7 +132,7 @@ pub async fn discover_users(
               where (b.blocker_id = $1 and b.blocked_id = p.id)
                  or (b.blocker_id = p.id and b.blocked_id = $1)
           )
-        order by p.last_seen_at desc
+        order by (p.boosted_until is not null and p.boosted_until > now()) desc, p.last_seen_at desc
         limit $3
         "#,
     )

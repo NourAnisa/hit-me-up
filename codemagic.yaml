@@ -32,7 +32,7 @@ workflows:
           s = open(p, encoding="utf-8").read()
           s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Hit Me Up\"", s, count=1)
           if "android.permission.INTERNET" not in s:
-              s = s.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <application", 1)
+              s = s.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\"/>\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\"/>\n    <application", 1)
           open(p, "w", encoding="utf-8").write(s)
           '
           if [ -f "android/build.gradle.kts" ]; then
@@ -100,7 +100,7 @@ workflows:
           s = open(p, encoding="utf-8").read()
           s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Hit Me Up\"", s, count=1)
           if "android.permission.INTERNET" not in s:
-              s = s.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <application", 1)
+              s = s.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.RECORD_AUDIO\"/>\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\"/>\n    <application", 1)
           open(p, "w", encoding="utf-8").write(s)
           '
           # Prevent AGP/plugin lintVitalAnalyzeRelease failures in third-party plugins (e.g. image_picker_android)

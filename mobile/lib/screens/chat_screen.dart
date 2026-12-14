@@ -6,6 +6,7 @@ import '../main.dart';
 import '../services/api_client.dart';
 import '../services/ws_service.dart';
 import 'games/games_hub_screen.dart';
+import 'voice_call_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
@@ -219,6 +220,27 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Voice Call',
+            icon: const Icon(Icons.call),
+            onPressed: () {
+              final myName = Supabase.instance.client.auth.currentUser
+                      ?.userMetadata?['username']
+                      ?.toString() ??
+                  'Me';
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => VoiceCallScreen(
+                    peerUserId: widget.peerUserId,
+                    peerName: widget.peerName,
+                    myName: myName,
+                    isCaller: true,
+                  ),
+                ),
+              );
+            },
+          ),
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'block') _blockPeer();

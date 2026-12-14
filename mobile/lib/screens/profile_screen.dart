@@ -14,6 +14,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _displayName = TextEditingController();
   final _bio = TextEditingController();
   String _country = 'ID';
+  String _gender = 'unspecified';
+  String _mbti = '';
+  int _heyCount = 0;
   bool _notifications = true;
   bool _loading = true;
   bool _editing = false;
@@ -32,6 +35,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _displayName.text = me['display_name']?.toString() ?? me['username']?.toString() ?? '';
         _bio.text = me['bio']?.toString() ?? '';
         _country = (me['country_code']?.toString() ?? 'ID').trim();
+        _gender = me['gender']?.toString() ?? 'unspecified';
+        _mbti = (me['mbti']?.toString() ?? '').trim();
+        _heyCount = (me['hey_count'] as int?) ?? 0;
         _notifications = me['notifications_enabled'] != false;
         _loading = false;
       });
@@ -45,6 +51,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'display_name': _displayName.text.trim(),
       'bio': _bio.text.trim(),
       'country_code': _country,
+      'gender': _gender,
+      'mbti': _mbti,
       'notifications_enabled': _notifications,
     });
     if (mounted) {
@@ -108,9 +116,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         bottomRight: Radius.circular(6),
                       ),
                     ),
-                    child: const Text(
-                      'STARTER',
-                      style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                    child: Text(
+                      _heyCount >= 100
+                          ? 'MASTER'
+                          : _heyCount >= 30
+                              ? 'EXPERT'
+                              : _heyCount >= 10
+                                  ? 'POPULAR'
+                                  : 'STARTER',
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
@@ -163,9 +177,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(color: Colors.white, width: 2),
                               ),
-                              child: const Text(
-                                'Hey!',
-                                style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                              child: Text(
+                                '$_heyCount Hey!',
+                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -199,6 +213,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ],
                           onChanged: (v) => setState(() => _country = v ?? 'ID'),
                         ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: _gender,
+                          decoration: const InputDecoration(labelText: 'Gender', border: OutlineInputBorder()),
+                          items: const [
+                            DropdownMenuItem(value: 'unspecified', child: Text('Not specified')),
+                            DropdownMenuItem(value: 'female', child: Text('Female')),
+                            DropdownMenuItem(value: 'male', child: Text('Male')),
+                            DropdownMenuItem(value: 'other', child: Text('Other')),
+                          ],
+                          onChanged: (v) => setState(() => _gender = v ?? 'unspecified'),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: _mbti,
+                          decoration: const InputDecoration(labelText: 'MBTI Personality', border: OutlineInputBorder()),
+                          items: const [
+                            DropdownMenuItem(value: '', child: Text('None')),
+                            DropdownMenuItem(value: 'ENFP', child: Text('ENFP')),
+                            DropdownMenuItem(value: 'INFP', child: Text('INFP')),
+                            DropdownMenuItem(value: 'INFJ', child: Text('INFJ')),
+                            DropdownMenuItem(value: 'ENFJ', child: Text('ENFJ')),
+                            DropdownMenuItem(value: 'ENTP', child: Text('ENTP')),
+                            DropdownMenuItem(value: 'INTP', child: Text('INTP')),
+                            DropdownMenuItem(value: 'INTJ', child: Text('INTJ')),
+                            DropdownMenuItem(value: 'ENTJ', child: Text('ENTJ')),
+                            DropdownMenuItem(value: 'ISFP', child: Text('ISFP')),
+                            DropdownMenuItem(value: 'ESFP', child: Text('ESFP')),
+                            DropdownMenuItem(value: 'ISFJ', child: Text('ISFJ')),
+                            DropdownMenuItem(value: 'ESFJ', child: Text('ESFJ')),
+                            DropdownMenuItem(value: 'ISTP', child: Text('ISTP')),
+                            DropdownMenuItem(value: 'ESTP', child: Text('ESTP')),
+                            DropdownMenuItem(value: 'ISTJ', child: Text('ISTJ')),
+                            DropdownMenuItem(value: 'ESTJ', child: Text('ESTJ')),
+                          ],
+                          onChanged: (v) => setState(() => _mbti = v ?? ''),
+                        ),
                         const SizedBox(height: 12),
                         SizedBox(
                           width: double.infinity,
@@ -209,9 +260,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ] else ...[
+                        _InfoRow(label: 'Gender', value: _gender == 'unspecified' ? '-' : _gender.toUpperCase()),
+                        const SizedBox(height: 10),
+                        _InfoRow(label: 'MBTI', value: _mbti.isEmpty ? '-' : _mbti),
+                        const SizedBox(height: 10),
                         _InfoRow(label: 'Country', value: _country),
                         const SizedBox(height: 10),
-                        _InfoRow(label: 'Notifications', value: _notifications ? 'Enabled' : 'Muted'),
+                        _InfoRow(label: 'Hey!', value: '$_heyCount Times'),
                       ],
                     ],
                   ),
