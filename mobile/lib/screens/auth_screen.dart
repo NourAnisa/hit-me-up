@@ -20,6 +20,22 @@ class _AuthScreenState extends State<AuthScreen> {
   final _password = TextEditingController();
 
   Future<void> _submit() async {
+    final email = _email.text.trim();
+    final pass = _password.text;
+    final uname = _username.text.trim();
+
+    if (_isSignUp && uname.length < 3) {
+      _toast('Username minimal 3 karakter.');
+      return;
+    }
+    if (!email.contains('@') || !email.contains('.')) {
+      _toast('Masukkan alamat email yang valid.');
+      return;
+    }
+    if (pass.length < 6) {
+      _toast('Password minimal 6 karakter.');
+      return;
+    }
     if (_isSignUp && !_acceptedTerms) {
       _toast('Setujui Terms of Use terlebih dahulu.');
       return;
@@ -29,22 +45,31 @@ class _AuthScreenState extends State<AuthScreen> {
       final auth = Supabase.instance.client.auth;
       if (_isSignUp) {
         await auth.signUp(
-          email: _email.text.trim(),
-          password: _password.text,
+          email: email,
+          password: pass,
           data: {
-            'username': _username.text.trim(),
-            'display_name': _username.text.trim(),
+            'username': uname,
+            'display_name': uname,
           },
         );
-        _toast('Akun dibuat! Cek email konfirmasi atau langsung masuk.');
+        _toast('Akun dibuat! Cek kotak masuk email kamu untuk verifikasi.');
       } else {
         await auth.signInWithPassword(
-          email: _email.text.trim(),
-          password: _password.text,
+          email: email,
+          password: pass,
         );
       }
     } catch (e) {
-      _toast(e.toString());
+      final raw = e.toString();
+      if (raw.contains('Invalid login credentials')) {
+        _toast('Email atau password salah. Periksa kembali penulisan email kamu.');
+      } else if (raw.contains('Email not confirmed')) {
+        _toast('Email belum diverifikasi. Silakan cek kotak masuk / spam email kamu.');
+      } else if (raw.contains('User already registered')) {
+        _toast('Email sudah terdaftar. Silakan klik Sign In untuk masuk.');
+      } else {
+        _toast('Terjadi kendala: $raw');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

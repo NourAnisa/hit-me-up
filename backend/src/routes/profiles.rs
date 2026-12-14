@@ -12,10 +12,27 @@ use crate::{
     state::AppState,
 };
 
+async fn ensure_profile_exists(db: &sqlx::PgPool, user_id: uuid::Uuid) -> Result<(), sqlx::Error> {
+    let fallback = format!("user_{}", &user_id.simple().to_string()[..10]);
+    sqlx::query(
+        r#"
+        insert into public.profiles (id, username, display_name)
+        values ($1, $2, $2)
+        on conflict (id) do nothing
+        "#,
+    )
+    .bind(user_id)
+    .bind(&fallback)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn get_me(
     State(state): State<AppState>,
     auth: AuthUser,
 ) -> AppResult<Json<Profile>> {
+    ensure_profile_exists(&state.db, auth.user_id).await?;
     let profile = sqlx::query_as::<_, Profile>(
         r#"
         select id, username, display_name, bio, trim(country_code) as country_code,
@@ -26,9 +43,8 @@ pub async fn get_me(
         "#,
     )
     .bind(auth.user_id)
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or_else(|| AppError::NotFound("Profile not found".to_string()))?;
+    .fetch_one(&state.db)
+    .await?;
 
     Ok(Json(profile))
 }
@@ -38,6 +54,7 @@ pub async fn update_me(
     auth: AuthUser,
     Json(req): Json<UpdateProfileRequest>,
 ) -> AppResult<Json<Profile>> {
+    ensure_profile_exists(&state.db, auth.user_id).await?;
     if let Some(ref cc) = req.country_code {
         if cc.len() != 2 {
             return Err(AppError::BadRequest("country_code must be ISO-2 (e.g. ID, US, JP)".to_string()));
