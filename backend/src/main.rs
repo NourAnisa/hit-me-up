@@ -7,13 +7,13 @@ mod routes;
 mod state;
 mod ws;
 
-use std::net::SocketAddr;
+use std::{net::SocketAddr, str::FromStr};
 
 use axum::{
     Router,
     routing::{get, post},
 };
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tower_http::{
     cors::{Any, CorsLayer},
     trace::TraceLayer,
@@ -36,9 +36,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let config = Config::from_env()?;
     let jwks = auth::fetch_supabase_jwks(&config.supabase_url).await;
+    // Disable client-side prepared statement caching for Supabase Supavisor Pooler compatibility
+    let connect_opts = PgConnectOptions::from_str(&config.database_url)?
+        .statement_cache_capacity(0);
     let db = PgPoolOptions::new()
         .max_connections(10)
-        .connect(&config.database_url)
+        .connect_with(connect_opts)
         .await?;
 
     let addr: SocketAddr = format!("{}:{}", config.host, config.port).parse()?;
