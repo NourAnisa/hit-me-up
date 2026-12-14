@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use sqlx::FromRow;
 use uuid::Uuid;
 
-use crate::{auth::AuthUser, error::AppResult, state::AppState};
+use crate::{auth::AuthUser, error::{AppError, AppResult}, state::AppState};
 
 #[derive(Debug, FromRow, Serialize)]
 struct HeySenderRow {
@@ -81,17 +81,70 @@ pub async fn who_heyed_me(
     })))
 }
 
-/// Omi "Turbo" Profile Boost (pins profile to top of Browse for 1 hour)
+/// Daily Check-In: awards +25 Otter Coins once per day!
+pub async fn daily_checkin(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> AppResult<Json<Value>> {
+    let updated: Option<i32> = sqlx::query_scalar(
+        r#"
+        update public.profiles
+        set otter_coins = otter_coins + 25,
+            last_checkin_date = current_date
+        where id = $1
+          and (last_checkin_date is null or last_checkin_date < current_date)
+        returning otter_coins
+        "#,
+    )
+    .bind(auth.user_id)
+    .fetch_optional(&state.db)
+    .await?;
+
+    if let Some(coins) = updated {
+        Ok(Json(json!({
+            "claimed": true,
+            "reward": 25,
+            "otter_coins": coins
+        })))
+    } else {
+        let coins: i32 = sqlx::query_scalar("select otter_coins from public.profiles where id = $1")
+            .bind(auth.user_id)
+            .fetch_one(&state.db)
+            .await?;
+        Ok(Json(json!({
+            "claimed": false,
+            "reward": 0,
+            "otter_coins": coins,
+            "message": "Already checked in today!"
+        })))
+    }
+}
+
+/// Omi "Turbo" Profile Boost (pins profile to top of Browse for 1 hour; costs 30 Otter Coins, free for VIP)
 pub async fn activate_boost(
     State(state): State<AppState>,
     auth: AuthUser,
 ) -> AppResult<Json<Value>> {
-    let until: DateTime<Utc> = sqlx::query_scalar(
+    let (is_vip, coins): (bool, i32) =
+        sqlx::query_as("select is_vip, otter_coins from public.profiles where id = $1")
+            .bind(auth.user_id)
+            .fetch_one(&state.db)
+            .await?;
+
+    if !is_vip && coins < 30 {
+        return Err(AppError::BadRequest(
+            "Butuh 30 Otter Coins untuk Boost (klaim Daily Check-In atau main Catch Otter!).".to_string(),
+        ));
+    }
+
+    let (until, new_coins): (DateTime<Utc>, i32) = sqlx::query_as(
         r#"
         update public.profiles
-        set boosted_until = now() + interval '1 hour', last_seen_at = now()
+        set boosted_until = now() + interval '1 hour',
+            otter_coins = case when is_vip then otter_coins else otter_coins - 30 end,
+            last_seen_at = now()
         where id = $1
-        returning boosted_until
+        returning boosted_until, otter_coins
         "#,
     )
     .bind(auth.user_id)
@@ -100,7 +153,8 @@ pub async fn activate_boost(
 
     Ok(Json(json!({
         "boosted": true,
-        "boosted_until": until
+        "boosted_until": until,
+        "otter_coins": new_coins
     })))
 }
 

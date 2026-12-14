@@ -15,6 +15,7 @@ pub struct Profile {
     pub gender: String,
     pub mbti: String,
     pub hey_count: i32,
+    pub otter_coins: i32,
     pub is_vip: bool,
     pub love_style: String,
     pub boosted_until: Option<DateTime<Utc>>,
@@ -45,6 +46,19 @@ pub struct DiscoverQuery {
     pub mbti: Option<String>,
     pub online_only: Option<bool>,
     pub limit: Option<i64>,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+pub struct ConversationSummary {
+    pub id: Uuid,
+    pub peer_user_id: Uuid,
+    pub peer_name: String,
+    pub peer_avatar_url: Option<String>,
+    pub peer_country: String,
+    pub last_message: String,
+    pub last_message_type: String,
+    pub last_message_at: DateTime<Utc>,
+    pub unread_count: i64,
 }
 
 #[derive(Debug, Serialize, FromRow)]

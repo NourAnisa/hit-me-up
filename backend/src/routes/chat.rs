@@ -9,7 +9,8 @@ use crate::{
     auth::AuthUser,
     error::{AppError, AppResult},
     models::{
-        Conversation, CreateConversationRequest, Message, PaginationQuery, SendMessageRequest,
+        Conversation, ConversationSummary, CreateConversationRequest, Message, PaginationQuery,
+        SendMessageRequest,
     },
     state::AppState,
 };
@@ -21,13 +22,36 @@ fn ordered_pair(a: Uuid, b: Uuid) -> (Uuid, Uuid) {
 pub async fn list_conversations(
     State(state): State<AppState>,
     auth: AuthUser,
-) -> AppResult<Json<Vec<Conversation>>> {
-    let rows = sqlx::query_as::<_, Conversation>(
+) -> AppResult<Json<Vec<serde_json::Value>>> {
+    let rows = sqlx::query_as::<_, ConversationSummary>(
         r#"
-        select id, user_a, user_b, last_message_at, created_at
-        from public.conversations
-        where user_a = $1 or user_b = $1
-        order by last_message_at desc
+        select
+            c.id,
+            case when c.user_a = $1 then c.user_b else c.user_a end as peer_user_id,
+            coalesce(nullif(p.display_name, ''), p.username) as peer_name,
+            p.avatar_url as peer_avatar_url,
+            trim(p.country_code) as peer_country,
+            coalesce(lm.content, '') as last_message,
+            coalesce(lm.message_type, 'text') as last_message_type,
+            c.last_message_at,
+            (
+                select count(*) from public.messages um
+                where um.conversation_id = c.id
+                  and um.sender_id <> $1
+                  and um.read_at is null
+            ) as unread_count
+        from public.conversations c
+        join public.profiles p
+          on p.id = (case when c.user_a = $1 then c.user_b else c.user_a end)
+        left join lateral (
+            select m.content, m.message_type
+            from public.messages m
+            where m.conversation_id = c.id
+            order by m.created_at desc
+            limit 1
+        ) lm on true
+        where c.user_a = $1 or c.user_b = $1
+        order by c.last_message_at desc
         limit 50
         "#,
     )
@@ -35,7 +59,48 @@ pub async fn list_conversations(
     .fetch_all(&state.db)
     .await?;
 
-    Ok(Json(rows))
+    let enriched = rows
+        .into_iter()
+        .map(|r| {
+            let online = state.is_online(r.peer_user_id);
+            json!({
+                "id": r.id,
+                "peer_user_id": r.peer_user_id,
+                "peer_name": r.peer_name,
+                "peer_avatar_url": r.peer_avatar_url,
+                "peer_country": r.peer_country,
+                "peer_online": online,
+                "last_message": r.last_message,
+                "last_message_type": r.last_message_type,
+                "last_message_at": r.last_message_at,
+                "unread_count": r.unread_count,
+            })
+        })
+        .collect();
+
+    Ok(Json(enriched))
+}
+
+pub async fn mark_conversation_read(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(conversation_id): Path<Uuid>,
+) -> AppResult<Json<serde_json::Value>> {
+    sqlx::query(
+        r#"
+        update public.messages
+        set read_at = now()
+        where conversation_id = $1
+          and sender_id <> $2
+          and read_at is null
+        "#,
+    )
+    .bind(conversation_id)
+    .bind(auth.user_id)
+    .execute(&state.db)
+    .await?;
+
+    Ok(Json(json!({ "ok": true })))
 }
 
 pub async fn get_or_create_conversation(
@@ -149,7 +214,7 @@ pub async fn send_message(
     let msg_type = req.message_type.unwrap_or_else(|| "text".to_string());
     if !matches!(
         msg_type.as_str(),
-        "text" | "image" | "game_invite" | "game_result"
+        "text" | "image" | "voice" | "game_invite" | "game_result"
     ) {
         return Err(AppError::BadRequest("Invalid message_type".to_string()));
     }
@@ -206,6 +271,8 @@ pub async fn send_message(
     if !state.is_online(peer_id) {
         let preview = if msg_type == "image" {
             "Mengirim foto sementara (3d)".to_string()
+        } else if msg_type == "voice" {
+            "Mengirim pesan suara 🎤".to_string()
         } else {
             content.chars().take(80).collect()
         };

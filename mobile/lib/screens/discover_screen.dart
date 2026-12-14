@@ -160,6 +160,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             conversationId: convId,
             peerUserId: peerId,
             peerName: peerName,
+            peerAvatarUrl: profile['avatar_url']?.toString(),
           ),
         ),
       );

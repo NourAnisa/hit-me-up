@@ -46,6 +46,12 @@ pub async fn submit_score(
     .fetch_one(&state.db)
     .await?;
 
+    // Reward +5 Otter Coins for playing a mini-game!
+    let _ = sqlx::query("update public.profiles set otter_coins = otter_coins + 5 where id = $1")
+        .bind(auth.user_id)
+        .execute(&state.db)
+        .await;
+
     Ok((StatusCode::CREATED, Json(record)))
 }
 

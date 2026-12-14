@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:ui';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -12,12 +15,14 @@ class ChatScreen extends StatefulWidget {
   final String conversationId;
   final String peerUserId;
   final String peerName;
+  final String? peerAvatarUrl;
 
   const ChatScreen({
     super.key,
     required this.conversationId,
     required this.peerUserId,
     required this.peerName,
+    this.peerAvatarUrl,
   });
 
   @override
@@ -26,19 +31,23 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
+  final _audioPlayer = AudioPlayer();
   final List<Map<String, dynamic>> _messages = [];
   StreamSubscription<Map<String, dynamic>>? _wsSub;
+  String? _playingUrl;
   bool _peerTyping = false;
   bool _sending = false;
   bool _showRelationship = false;
 
   int get _relationshipLevel => (_messages.length ~/ 5) + 1;
+  bool get _photoUnlocked => _relationshipLevel >= 3;
   int get _letterLimit => 35 + (_relationshipLevel * 10);
 
   @override
   void initState() {
     super.initState();
     _loadMessages();
+    apiClient.markConversationRead(widget.conversationId);
     _wsSub = wsService.events.listen((event) {
       if (event['type'] == 'new_message') {
         final msg = Map<String, dynamic>.from(event['message'] as Map);
@@ -56,6 +65,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _wsSub?.cancel();
+    _audioPlayer.dispose();
     _input.dispose();
     super.dispose();
   }
@@ -117,6 +127,48 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _sendVoiceNote() async {
+    final res = await FilePicker.platform.pickFiles(type: FileType.audio, withData: true);
+    if (res == null || res.files.isEmpty) return;
+    final file = res.files.first;
+    final bytes = file.bytes;
+    if (bytes == null) return;
+    setState(() => _sending = true);
+    try {
+      final uid = Supabase.instance.client.auth.currentUser!.id;
+      final ext = (file.extension ?? 'm4a').toLowerCase();
+      final path = '$uid/vn_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await Supabase.instance.client.storage.from('voice-notes').uploadBinary(path, bytes);
+      final publicUrl = Supabase.instance.client.storage.from('voice-notes').getPublicUrl(path);
+      final msg = await apiClient.sendMessage(
+        widget.conversationId,
+        messageType: 'voice',
+        content: '🎤 Voice Note',
+        imageUrl: publicUrl,
+      );
+      if (mounted) setState(() => _messages.insert(0, msg));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal kirim voice note: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _togglePlayVoice(String url) async {
+    if (_playingUrl == url) {
+      await _audioPlayer.stop();
+      setState(() => _playingUrl = null);
+    } else {
+      await _audioPlayer.play(UrlSource(url));
+      setState(() => _playingUrl = url);
+      _audioPlayer.onPlayerComplete.listen((_) {
+        if (mounted) setState(() => _playingUrl = null);
+      });
+    }
+  }
+
   void _openPlusMenu() {
     showModalBottomSheet(
       context: context,
@@ -129,6 +181,14 @@ class _ChatScreenState extends State<ChatScreen> {
               onTap: () {
                 Navigator.pop(context);
                 _sendTempPhoto();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.mic, color: kHitMeUpOrange),
+              title: const Text('Send Voice Note (Audio)'),
+              onTap: () {
+                Navigator.pop(context);
+                _sendVoiceNote();
               },
             ),
             ListTile(
@@ -273,7 +333,18 @@ class _ChatScreenState extends State<ChatScreen> {
                   const SizedBox(height: 8),
                   Text('Letters limit send : $_letterLimit letters', style: const TextStyle(fontSize: 14)),
                   Text('Messages history : ${20 + _relationshipLevel * 10} messages', style: const TextStyle(fontSize: 14)),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
+                  Text(
+                    _photoUnlocked
+                        ? '✨ Blind Photo Unlocked! (Lv.3+)'
+                        : '🔒 Foto profil lawan bicara terbuka jelas di Lv.3',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _photoUnlocked ? Colors.green.shade700 : kHitMeUpNavy,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   Text(
                     'Up to the next level : ${5 - (_messages.length % 5)} conv.',
                     style: const TextStyle(fontSize: 13, color: Colors.grey),
@@ -292,6 +363,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 final content = m['content']?.toString() ?? '';
                 final isHey = content.contains('Hey!') && content.length <= 10;
                 final isImage = m['message_type'] == 'image' && m['image_url'] != null;
+                final isVoice = m['message_type'] == 'voice' && m['image_url'] != null;
 
                 final bubble = Container(
                   padding: EdgeInsets.symmetric(horizontal: isHey ? 18 : 14, vertical: isHey ? 10 : 9),
@@ -323,14 +395,36 @@ class _ChatScreenState extends State<ChatScreen> {
                             ],
                           ),
                         )
-                      : Text(
-                          content,
-                          style: TextStyle(
-                            color: isMe ? Colors.white : Colors.black87,
-                            fontSize: isHey ? 24 : 15,
-                            fontWeight: isHey ? FontWeight.w800 : FontWeight.normal,
-                          ),
-                        ),
+                      : isVoice
+                          ? InkWell(
+                              onTap: () => _togglePlayVoice(m['image_url'] as String),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _playingUrl == m['image_url'] ? Icons.stop_circle : Icons.play_circle_fill,
+                                    size: 24,
+                                    color: isMe ? Colors.white : kHitMeUpOrange,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    _playingUrl == m['image_url'] ? 'Playing voice...' : 'Voice Note',
+                                    style: TextStyle(
+                                      color: isMe ? Colors.white : Colors.black87,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Text(
+                              content,
+                              style: TextStyle(
+                                color: isMe ? Colors.white : Colors.black87,
+                                fontSize: isHey ? 24 : 15,
+                                fontWeight: isHey ? FontWeight.w800 : FontWeight.normal,
+                              ),
+                            ),
                 );
 
                 return Padding(
@@ -340,10 +434,23 @@ class _ChatScreenState extends State<ChatScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (!isMe) ...[
-                        const CircleAvatar(
-                          radius: 16,
-                          backgroundColor: kHitMeUpOrange,
-                          child: Icon(Icons.sentiment_satisfied_alt, size: 18, color: Colors.white),
+                        ClipOval(
+                          child: ImageFiltered(
+                            imageFilter: ImageFilter.blur(
+                              sigmaX: _photoUnlocked ? 0 : 4.5,
+                              sigmaY: _photoUnlocked ? 0 : 4.5,
+                            ),
+                            child: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: kHitMeUpOrange,
+                              backgroundImage: (widget.peerAvatarUrl != null && widget.peerAvatarUrl!.isNotEmpty)
+                                  ? NetworkImage(widget.peerAvatarUrl!)
+                                  : null,
+                              child: (widget.peerAvatarUrl != null && widget.peerAvatarUrl!.isNotEmpty)
+                                  ? null
+                                  : const Icon(Icons.sentiment_satisfied_alt, size: 18, color: Colors.white),
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 8),
                       ],

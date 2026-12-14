@@ -67,6 +67,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/api/v1/conversations/{id}/messages",
             get(routes::chat::list_messages).post(routes::chat::send_message),
         )
+        .route(
+            "/api/v1/conversations/{id}/read",
+            post(routes::chat::mark_conversation_read),
+        )
         // Safety & Store Compliance (Block & Report)
         .route("/api/v1/blocks", get(routes::safety::list_blocks))
         .route(
@@ -82,6 +86,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         // Omi-style Features (See Who Hey!'d Me, Turbo Boost, Daily Love-Style Quiz)
         .route("/api/v1/omi/who-heyed-me", get(routes::omi::who_heyed_me))
+        .route("/api/v1/omi/checkin", post(routes::omi::daily_checkin))
         .route("/api/v1/omi/boost", post(routes::omi::activate_boost))
         .route(
             "/api/v1/omi/quiz",

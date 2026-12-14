@@ -79,6 +79,12 @@ class ApiClient {
     return List<Map<String, dynamic>>.from(list as List);
   }
 
+  Future<void> markConversationRead(String conversationId) async {
+    try {
+      await _handle(await _http.post(_uri('/api/v1/conversations/$conversationId/read'), headers: _headers));
+    } catch (_) {}
+  }
+
   Future<Map<String, dynamic>> sendMessage(
     String conversationId, {
     String messageType = 'text',
@@ -158,6 +164,9 @@ class ApiClient {
   // --- Omi-style Features (See Who Hey!'d Me, Turbo Boost, Daily Quiz) ---
   Future<Map<String, dynamic>> whoHeyedMe() async =>
       Map<String, dynamic>.from(await _handle(await _http.get(_uri('/api/v1/omi/who-heyed-me'), headers: _headers)));
+
+  Future<Map<String, dynamic>> dailyCheckin() async =>
+      Map<String, dynamic>.from(await _handle(await _http.post(_uri('/api/v1/omi/checkin'), headers: _headers)));
 
   Future<Map<String, dynamic>> activateBoost() async =>
       Map<String, dynamic>.from(await _handle(await _http.post(_uri('/api/v1/omi/boost'), headers: _headers)));

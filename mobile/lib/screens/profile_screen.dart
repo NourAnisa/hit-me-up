@@ -20,6 +20,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _mbti = '';
   String? _avatarUrl;
   int _heyCount = 0;
+  int _otterCoins = 50;
   bool _notifications = true;
   bool _loading = true;
   bool _saving = false;
@@ -53,6 +54,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _mbti = _validMbtis.contains(m) ? m : '';
         _avatarUrl = me['avatar_url']?.toString();
         _heyCount = (me['hey_count'] as int?) ?? 0;
+        _otterCoins = (me['otter_coins'] as int?) ?? 50;
         _notifications = me['notifications_enabled'] != false;
         _loading = false;
       });
@@ -146,6 +148,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => _uploadingAvatar = false);
+    }
+  }
+
+  Future<void> _claimDailyCheckin() async {
+    try {
+      final res = await apiClient.dailyCheckin();
+      if (!mounted) return;
+      final coins = (res['otter_coins'] as num?)?.toInt() ?? _otterCoins;
+      setState(() => _otterCoins = coins);
+      final claimed = res['claimed'] == true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            claimed
+                ? '🎉 Daily Check-In berhasil! +25 Otter Coins (Total: $coins 🪙)'
+                : 'Kamu sudah check-in hari ini! Total: $coins 🪙',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
@@ -410,6 +435,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         _InfoRow(label: 'Country', value: '${kCountries[_country] ?? _country} ($_country)'),
                         const SizedBox(height: 10),
                         _InfoRow(label: 'Hey!', value: '$_heyCount Times'),
+                        const SizedBox(height: 10),
+                        _InfoRow(label: 'Otter Coins', value: '$_otterCoins 🪙'),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(backgroundColor: kHitMeUpNavy),
+                            onPressed: _claimDailyCheckin,
+                            icon: const Icon(Icons.card_giftcard, size: 18),
+                            label: const Text('Daily Check-In (+25 Otter Coins)'),
+                          ),
+                        ),
                       ],
                     ],
                   ),

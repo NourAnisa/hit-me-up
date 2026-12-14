@@ -19,7 +19,7 @@ pub async fn get_me(
     let profile = sqlx::query_as::<_, Profile>(
         r#"
         select id, username, display_name, bio, trim(country_code) as country_code,
-               avatar_url, gender, mbti, hey_count, is_vip, love_style, boosted_until,
+               avatar_url, gender, mbti, hey_count, otter_coins, is_vip, love_style, boosted_until,
                notifications_enabled, is_banned, last_seen_at, created_at
         from public.profiles
         where id = $1
@@ -71,7 +71,7 @@ pub async fn update_me(
             last_seen_at = now()
         where id = $1
         returning id, username, display_name, bio, trim(country_code) as country_code,
-                  avatar_url, gender, mbti, hey_count, is_vip, love_style, boosted_until,
+                  avatar_url, gender, mbti, hey_count, otter_coins, is_vip, love_style, boosted_until,
                   notifications_enabled, is_banned, last_seen_at, created_at
         "#,
     )
@@ -126,7 +126,7 @@ pub async fn discover_users(
     let profiles = sqlx::query_as::<_, Profile>(
         r#"
         select p.id, p.username, p.display_name, p.bio, trim(p.country_code) as country_code,
-               p.avatar_url, p.gender, p.mbti, p.hey_count, p.is_vip, p.love_style, p.boosted_until,
+               p.avatar_url, p.gender, p.mbti, p.hey_count, p.otter_coins, p.is_vip, p.love_style, p.boosted_until,
                p.notifications_enabled, p.is_banned, p.last_seen_at, p.created_at
         from public.profiles p
         where p.id <> $1
