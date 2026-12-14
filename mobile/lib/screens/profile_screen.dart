@@ -21,6 +21,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _heyCount = 0;
   bool _notifications = true;
   bool _loading = true;
+  bool _saving = false;
   bool _uploadingAvatar = false;
   bool _editing = false;
 
@@ -30,16 +31,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _load();
   }
 
+  static const _validCountries = {'ID', 'JP', 'US', 'MY'};
+  static const _validGenders = {'unspecified', 'female', 'male', 'other'};
+  static const _validMbtis = {
+    '', 'ENFP', 'INFP', 'INFJ', 'ENFJ', 'ENTP', 'INTP', 'INTJ', 'ENTJ',
+    'ISFP', 'ESFP', 'ISFJ', 'ESFJ', 'ISTP', 'ESTP', 'ISTJ', 'ESTJ',
+  };
+
   Future<void> _load() async {
     try {
       final me = await apiClient.getMe();
       if (!mounted) return;
+      final cc = (me['country_code']?.toString() ?? 'ID').trim().toUpperCase();
+      final g = (me['gender']?.toString() ?? 'unspecified').trim().toLowerCase();
+      final m = (me['mbti']?.toString() ?? '').trim().toUpperCase();
       setState(() {
         _displayName.text = me['display_name']?.toString() ?? me['username']?.toString() ?? '';
         _bio.text = me['bio']?.toString() ?? '';
-        _country = (me['country_code']?.toString() ?? 'ID').trim();
-        _gender = me['gender']?.toString() ?? 'unspecified';
-        _mbti = (me['mbti']?.toString() ?? '').trim();
+        _country = _validCountries.contains(cc) ? cc : 'ID';
+        _gender = _validGenders.contains(g) ? g : 'unspecified';
+        _mbti = _validMbtis.contains(m) ? m : '';
         _avatarUrl = me['avatar_url']?.toString();
         _heyCount = (me['hey_count'] as int?) ?? 0;
         _notifications = me['notifications_enabled'] != false;
@@ -80,17 +91,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _save() async {
-    await apiClient.updateMe({
-      'display_name': _displayName.text.trim(),
-      'bio': _bio.text.trim(),
-      'country_code': _country,
-      'gender': _gender,
-      'mbti': _mbti,
-      'notifications_enabled': _notifications,
-    });
-    if (mounted) {
-      setState(() => _editing = false);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated!')));
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await apiClient.updateMe({
+        'display_name': _displayName.text.trim(),
+        'bio': _bio.text.trim(),
+        'country_code': _country,
+        'gender': _gender,
+        'mbti': _mbti,
+        'notifications_enabled': _notifications,
+      });
+      if (mounted) {
+        setState(() => _editing = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profil berhasil disimpan!')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal simpan profil: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -134,48 +155,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
             color: Colors.white,
             elevation: 1,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            child: Stack(
+            child: Column(
               children: [
-                // Top-left popularity ribbon
-                Positioned(
-                  top: 12,
-                  left: 0,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFC2185B),
-                      borderRadius: BorderRadius.only(
-                        topRight: Radius.circular(6),
-                        bottomRight: Radius.circular(6),
+                // Top row: Popularity ribbon + clickable EDIT button (never overlapped!)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10, right: 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFC2185B),
+                          borderRadius: BorderRadius.only(
+                            topRight: Radius.circular(6),
+                            bottomRight: Radius.circular(6),
+                          ),
+                        ),
+                        child: Text(
+                          _heyCount >= 100
+                              ? 'MASTER'
+                              : _heyCount >= 30
+                                  ? 'EXPERT'
+                                  : _heyCount >= 10
+                                      ? 'POPULAR'
+                                      : 'STARTER',
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      _heyCount >= 100
-                          ? 'MASTER'
-                          : _heyCount >= 30
-                              ? 'EXPERT'
-                              : _heyCount >= 10
-                                  ? 'POPULAR'
-                                  : 'STARTER',
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-                // Top-right EDIT button
-                Positioned(
-                  top: 8,
-                  right: 10,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                      minimumSize: const Size(0, 28),
-                    ),
-                    onPressed: () => setState(() => _editing = !_editing),
-                    child: Text(_editing ? 'CANCEL' : 'EDIT', style: const TextStyle(fontSize: 12)),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: kHitMeUpOrange,
+                          side: const BorderSide(color: kHitMeUpOrange),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        ),
+                        onPressed: () => setState(() => _editing = !_editing),
+                        icon: Icon(_editing ? Icons.close : Icons.edit, size: 15),
+                        label: Text(_editing ? 'BATAL' : 'EDIT PROFIL', style: const TextStyle(fontSize: 12)),
+                      ),
+                    ],
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                   child: Column(
                     children: [
                       GestureDetector(
@@ -311,8 +333,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           width: double.infinity,
                           child: FilledButton(
                             style: FilledButton.styleFrom(backgroundColor: kHitMeUpOrange),
-                            onPressed: _save,
-                            child: const Text('Save Profile'),
+                            onPressed: _saving ? null : _save,
+                            child: _saving
+                                ? const SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                  )
+                                : const Text('Simpan Profil'),
                           ),
                         ),
                       ] else ...[
