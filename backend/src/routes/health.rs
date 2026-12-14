@@ -32,7 +32,7 @@ pub async fn auth_verified() -> Html<&'static str> {
     <div class="badge">✓</div>
     <h1>Email Berhasil Diverifikasi!</h1>
     <p>Akun <strong>Hit Me Up</strong> kamu sudah aktif. Silakan kembali ke aplikasi di HP atau browser lalu klik <strong>Sign In / Masuk</strong>.</p>
-    <a class="btn" href="https://hit-me-up-web.onrender.com">Buka Hit Me Up Web</a>
+    <a class="btn" href="https://hit-me-up-1.onrender.com">Buka Hit Me Up Web</a>
   </div>
 </body>
 </html>"#,
