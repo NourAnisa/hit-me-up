@@ -34,13 +34,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .init();
 
     let config = Config::from_env()?;
+    let jwks = auth::fetch_supabase_jwks(&config.supabase_url).await;
     let db = PgPoolOptions::new()
         .max_connections(10)
         .connect(&config.database_url)
         .await?;
 
     let addr: SocketAddr = format!("{}:{}", config.host, config.port).parse()?;
-    let state = AppState::new(db, config);
+    let state = AppState::new(db, config, jwks);
 
     let app = Router::new()
         .route("/healthz", get(routes::health::healthz))

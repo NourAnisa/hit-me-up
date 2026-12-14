@@ -5,7 +5,7 @@ use sqlx::PgPool;
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
-use crate::config::Config;
+use crate::{auth::JwkKey, config::Config};
 
 pub type WsTx = mpsc::UnboundedSender<String>;
 
@@ -13,15 +13,17 @@ pub type WsTx = mpsc::UnboundedSender<String>;
 pub struct AppState {
     pub db: PgPool,
     pub config: Arc<Config>,
+    pub jwks: Arc<Vec<JwkKey>>,
     /// Active WebSocket connections mapped by user_id (replaces Pusher)
     pub hub: Arc<DashMap<Uuid, WsTx>>,
 }
 
 impl AppState {
-    pub fn new(db: PgPool, config: Config) -> Self {
+    pub fn new(db: PgPool, config: Config, jwks: Vec<JwkKey>) -> Self {
         Self {
             db,
             config: Arc::new(config),
+            jwks: Arc::new(jwks),
             hub: Arc::new(DashMap::new()),
         }
     }

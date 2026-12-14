@@ -5,7 +5,8 @@ pub struct Config {
     pub host: String,
     pub port: u16,
     pub database_url: String,
-    pub supabase_jwt_secret: String,
+    pub supabase_url: String,
+    pub supabase_jwt_secret: Option<String>,
 }
 
 impl Config {
@@ -17,13 +18,19 @@ impl Config {
             .map_err(|e| format!("Invalid PORT: {e}"))?;
         let database_url = env::var("DATABASE_URL")
             .map_err(|_| "DATABASE_URL must be set (Supabase Postgres connection string)".to_string())?;
+        let supabase_url = env::var("SUPABASE_URL")
+            .map_err(|_| "SUPABASE_URL must be set (e.g. https://xxx.supabase.co)".to_string())?
+            .trim_end_matches('/')
+            .to_string();
         let supabase_jwt_secret = env::var("SUPABASE_JWT_SECRET")
-            .map_err(|_| "SUPABASE_JWT_SECRET must be set".to_string())?;
+            .ok()
+            .filter(|s| !s.trim().is_empty());
 
         Ok(Self {
             host,
             port,
             database_url,
+            supabase_url,
             supabase_jwt_secret,
         })
     }

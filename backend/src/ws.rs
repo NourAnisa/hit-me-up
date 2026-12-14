@@ -38,7 +38,11 @@ pub async fn ws_handler(
     Query(query): Query<WsAuthQuery>,
     State(state): State<AppState>,
 ) -> Result<impl IntoResponse, AppError> {
-    let user_id = verify_supabase_token(&query.token, &state.config.supabase_jwt_secret)?;
+    let user_id = verify_supabase_token(
+        &query.token,
+        &state.jwks,
+        state.config.supabase_jwt_secret.as_deref(),
+    )?;
     Ok(ws.on_upgrade(move |socket| handle_socket(socket, state, user_id)))
 }
 
