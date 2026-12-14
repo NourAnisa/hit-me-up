@@ -214,30 +214,80 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
             ),
             Column(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: kHitMeUpOrange, width: 3),
-                  ),
-                  child: CircleAvatar(
-                    radius: 52,
-                    backgroundColor: Colors.white24,
-                    child: Text(
-                      widget.peerName.substring(0, 1).toUpperCase(),
-                      style: const TextStyle(fontSize: 42, color: Colors.white, fontWeight: FontWeight.bold),
+                // Omi Telepath-style dual circular avatars with live timer in the center
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white54, width: 2.5),
+                      ),
+                      child: CircleAvatar(
+                        radius: 40,
+                        backgroundColor: Colors.white24,
+                        child: Text(
+                          widget.myName.substring(0, 1).toUpperCase(),
+                          style: const TextStyle(fontSize: 32, color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                      ),
                     ),
-                  ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      child: Text(
+                        _status == 'Connected' ? _formatDuration(_seconds) : '•••',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: kHitMeUpOrange, width: 3),
+                      ),
+                      child: CircleAvatar(
+                        radius: 40,
+                        backgroundColor: Colors.white24,
+                        child: Text(
+                          widget.peerName.substring(0, 1).toUpperCase(),
+                          style: const TextStyle(fontSize: 32, color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 22),
                 Text(
                   widget.peerName,
-                  style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
-                  _status == 'Connected' ? _formatDuration(_seconds) : _status,
-                  style: const TextStyle(color: Colors.white70, fontSize: 16),
+                  _status,
+                  style: const TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+                const SizedBox(height: 18),
+                // Omi-style ice-breaker topic pills so callers always have fun topics!
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: const [
+                      _TopicPill(label: 'Kopi & Nongkrong', highlight: true),
+                      _TopicPill(label: 'Musik'),
+                      _TopicPill(label: 'Mini-Game Otter'),
+                      _TopicPill(label: 'Travel'),
+                      _TopicPill(label: 'Film'),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -308,6 +358,28 @@ class _CallBtn extends StatelessWidget {
         const SizedBox(height: 6),
         Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
       ],
+    );
+  }
+}
+
+class _TopicPill extends StatelessWidget {
+  final String label;
+  final bool highlight;
+  const _TopicPill({required this.label, this.highlight = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: BoxDecoration(
+        color: highlight ? kHitMeUpOrange : Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: highlight ? kHitMeUpOrange : Colors.white30),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
+      ),
     );
   }
 }

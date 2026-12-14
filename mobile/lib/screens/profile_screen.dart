@@ -18,6 +18,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _country = 'ID';
   String _gender = 'unspecified';
   String _mbti = '';
+  String _loveStyle = '';
   String? _avatarUrl;
   int _heyCount = 0;
   int _otterCoins = 50;
@@ -52,6 +53,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _country = kCountries.containsKey(cc) ? cc : 'ID';
         _gender = _validGenders.contains(g) ? g : 'unspecified';
         _mbti = _validMbtis.contains(m) ? m : '';
+        _loveStyle = (me['love_style']?.toString() ?? '').trim();
         _avatarUrl = me['avatar_url']?.toString();
         _heyCount = (me['hey_count'] as int?) ?? 0;
         _otterCoins = (me['otter_coins'] as int?) ?? 50;
@@ -148,6 +150,102 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => _uploadingAvatar = false);
+    }
+  }
+
+  Future<void> _openLoveQuizSheet() async {
+    try {
+      final quizData = await apiClient.getDailyQuiz();
+      if (!mounted) return;
+      final questions = (quizData['questions'] as List?) ?? [];
+      final answers = <String, int>{};
+
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setModalState) => DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.78,
+            maxChildSize: 0.92,
+            builder: (_, scrollCtrl) => ListView(
+              controller: scrollCtrl,
+              padding: const EdgeInsets.all(20),
+              children: [
+                const Text(
+                  'Kuis Kepribadian Cinta',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: kHitMeUpNavy),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Jawab 3 pertanyaan singkat untuk mendapatkan lencana kepribadianmu!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                ),
+                const SizedBox(height: 16),
+                ...questions.map((raw) {
+                  final q = Map<String, dynamic>.from(raw as Map);
+                  final qid = q['id'] as String;
+                  final opts = List<String>.from(q['options'] as List);
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(q['question'].toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                          ...opts.asMap().entries.map((e) {
+                            final sel = answers[qid] == e.key;
+                            return ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(
+                                sel ? Icons.radio_button_checked : Icons.radio_button_off,
+                                color: sel ? kHitMeUpOrange : Colors.grey,
+                              ),
+                              title: Text(e.value),
+                              onTap: () => setModalState(() => answers[qid] = e.key),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: kHitMeUpOrange),
+                  onPressed: () async {
+                    if (answers.length < questions.length) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(content: Text('Jawab semua 3 pertanyaan dulu ya!')),
+                      );
+                      return;
+                    }
+                    final payload = answers.entries
+                        .map((e) => {'question_id': e.key, 'answer_index': e.value})
+                        .toList();
+                    final res = await apiClient.submitDailyQuiz(payload);
+                    if (mounted) {
+                      setState(() => _loveStyle = res['love_style']?.toString() ?? '');
+                    }
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text('Simpan Kepribadian Cintaku'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
@@ -432,20 +530,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(height: 10),
                         _InfoRow(label: 'MBTI', value: _mbti.isEmpty ? '-' : _mbti),
                         const SizedBox(height: 10),
+                        _InfoRow(
+                          label: 'Kepribadian',
+                          value: _loveStyle.isEmpty ? 'Belum ikut kuis' : '✨ $_loveStyle',
+                        ),
+                        const SizedBox(height: 10),
                         _InfoRow(label: 'Country', value: '${kCountries[_country] ?? _country} ($_country)'),
                         const SizedBox(height: 10),
                         _InfoRow(label: 'Hey!', value: '$_heyCount Times'),
                         const SizedBox(height: 10),
                         _InfoRow(label: 'Otter Coins', value: '$_otterCoins 🪙'),
                         const SizedBox(height: 14),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(backgroundColor: kHitMeUpNavy),
-                            onPressed: _claimDailyCheckin,
-                            icon: const Icon(Icons.card_giftcard, size: 18),
-                            label: const Text('Daily Check-In (+25 Otter Coins)'),
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(backgroundColor: kHitMeUpNavy),
+                                onPressed: _claimDailyCheckin,
+                                icon: const Icon(Icons.card_giftcard, size: 17),
+                                label: const Text('Check-In +25 🪙', style: TextStyle(fontSize: 12)),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: kHitMeUpOrange,
+                                  side: const BorderSide(color: kHitMeUpOrange),
+                                ),
+                                onPressed: _openLoveQuizSheet,
+                                icon: const Icon(Icons.psychology, size: 17),
+                                label: const Text('Kuis Cinta', style: TextStyle(fontSize: 12)),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ],

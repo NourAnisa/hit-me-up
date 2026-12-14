@@ -8,7 +8,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart';
 import '../services/api_client.dart';
 import '../services/ws_service.dart';
-import 'games/games_hub_screen.dart';
 import 'voice_call_screen.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -167,42 +166,6 @@ class _ChatScreenState extends State<ChatScreen> {
         if (mounted) setState(() => _playingUrl = null);
       });
     }
-  }
-
-  void _openPlusMenu() {
-    showModalBottomSheet(
-      context: context,
-      builder: (_) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera, color: kHitMeUpOrange),
-              title: const Text('Send Temporary Photo (3 sec)'),
-              onTap: () {
-                Navigator.pop(context);
-                _sendTempPhoto();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.mic, color: kHitMeUpOrange),
-              title: const Text('Send Voice Note (Audio)'),
-              onTap: () {
-                Navigator.pop(context);
-                _sendVoiceNote();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.sports_esports, color: kHitMeUpNavy),
-              title: const Text('Play Otter Mini-Game'),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const GamesHubScreen()));
-              },
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _blockPeer() async {
@@ -480,35 +443,25 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 36,
-                    height: 36,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: kHitMeUpOrange,
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                      ),
-                      onPressed: _sending ? null : _openPlusMenu,
-                      child: const Icon(Icons.add, size: 22),
-                    ),
+                  IconButton(
+                    tooltip: 'Foto Sementara (3d)',
+                    onPressed: _sending ? null : _sendTempPhoto,
+                    icon: const Icon(Icons.photo_camera, color: kHitMeUpOrange),
                   ),
-                  const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
                       controller: _input,
                       maxLength: _letterLimit,
                       decoration: InputDecoration(
-                        hintText: 'Type a message :)',
+                        hintText: 'Ketik pesan...',
                         counterText: '',
                         suffixText: '$remaining',
                         suffixStyle: const TextStyle(color: Colors.grey, fontSize: 12),
                         filled: true,
                         fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(22),
                           borderSide: const BorderSide(color: Color(0xFFDDDDDD)),
                         ),
                       ),
@@ -524,13 +477,15 @@ class _ChatScreenState extends State<ChatScreen> {
                       onSubmitted: (_) => _sendText(),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  TextButton(
+                  IconButton(
+                    tooltip: 'Kirim Voice Note',
+                    onPressed: _sending ? null : _sendVoiceNote,
+                    icon: const Icon(Icons.mic_none, color: Colors.black54),
+                  ),
+                  IconButton(
+                    tooltip: 'Kirim',
                     onPressed: _sending ? null : _sendText,
-                    child: const Text(
-                      'Send',
-                      style: TextStyle(color: kHitMeUpOrange, fontWeight: FontWeight.bold, fontSize: 15),
-                    ),
+                    icon: const Icon(Icons.send_rounded, color: kHitMeUpOrange),
                   ),
                 ],
               ),

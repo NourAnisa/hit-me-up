@@ -1,10 +1,10 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../main.dart';
 import '../services/api_client.dart';
 import '../services/ws_service.dart';
 import 'chat_screen.dart';
-import 'omi_hub_screen.dart';
 import 'voice_call_screen.dart';
 
 class DiscoverScreen extends StatefulWidget {
@@ -81,6 +81,109 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         const SnackBar(content: Text('🚀 Profilmu di-Boost ke paling atas selama 1 jam!')),
       );
       _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  Future<void> _showWhoHeyedSheet() async {
+    try {
+      final data = await apiClient.whoHeyedMe();
+      if (!mounted) return;
+      final admirers = (data['users'] as List?) ?? [];
+      final isVip = data['is_vip'] == true;
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        ),
+        builder: (ctx) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.55,
+          maxChildSize: 0.85,
+          builder: (_, scrollCtrl) => ListView(
+            controller: scrollCtrl,
+            padding: const EdgeInsets.all(16),
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Yang Kirim ✋ Hey! (${admirers.length})',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                  IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                ],
+              ),
+              if (!isVip)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF3E0),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    'Upgrade Otter VIP untuk membuka blur semua pengirim Hey! kepadamu.',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  ),
+                ),
+              if (admirers.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: Text('Belum ada yang kirim Hey!. Coba pakai Boost!')),
+                )
+              else
+                ...admirers.map((u) {
+                  final map = Map<String, dynamic>.from(u as Map);
+                  final blurred = map['blurred'] == true;
+                  return ListTile(
+                    leading: ClipOval(
+                      child: ImageFiltered(
+                        imageFilter: ImageFilter.blur(
+                          sigmaX: blurred ? 5 : 0,
+                          sigmaY: blurred ? 5 : 0,
+                        ),
+                        child: const CircleAvatar(
+                          backgroundColor: kHitMeUpNavy,
+                          child: Icon(Icons.person, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                    title: Text(map['display_name']?.toString() ?? 'Pengagum Rahasia'),
+                    subtitle: Text('${map['country_code'] ?? ''} ${map['mbti'] ?? ''}'.trim()),
+                    trailing: blurred
+                        ? const Chip(
+                            label: Text('VIP', style: TextStyle(color: Colors.white, fontSize: 11)),
+                            backgroundColor: kHitMeUpOrange,
+                          )
+                        : TextButton(
+                            onPressed: () async {
+                              final conv = await apiClient.getOrCreateConversation(map['user_id'] as String);
+                              if (!ctx.mounted) return;
+                              Navigator.pop(ctx);
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ChatScreen(
+                                    conversationId: conv['id'] as String,
+                                    peerUserId: map['user_id'] as String,
+                                    peerName: map['display_name'].toString(),
+                                  ),
+                                ),
+                              );
+                            },
+                            child: const Text('Chat'),
+                          ),
+                  );
+                }),
+            ],
+          ),
+        ),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
@@ -240,15 +343,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       ),
                       const SizedBox(width: 6),
                       IconButton(
-                        tooltip: 'Who Hey! & Quiz',
+                        tooltip: 'Siapa yang Kirim Hey!',
                         style: IconButton.styleFrom(
                           backgroundColor: const Color(0xFFFFF3E0),
                           foregroundColor: kHitMeUpOrange,
                         ),
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const OmiHubScreen()),
-                        ),
+                        onPressed: _showWhoHeyedSheet,
                         icon: const Icon(Icons.favorite, size: 20),
                       ),
                     ],
