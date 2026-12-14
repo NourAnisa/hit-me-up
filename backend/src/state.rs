@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use dashmap::DashMap;
 use sqlx::PgPool;
-use tokio::sync::mpsc;
+use tokio::sync::{Mutex, mpsc};
 use uuid::Uuid;
 
 use crate::{auth::JwkKey, config::Config};
@@ -14,8 +14,10 @@ pub struct AppState {
     pub db: PgPool,
     pub config: Arc<Config>,
     pub jwks: Arc<Vec<JwkKey>>,
-    /// Active WebSocket connections mapped by user_id (replaces Pusher)
+    /// Active WebSocket connections mapped by user_id
     pub hub: Arc<DashMap<Uuid, WsTx>>,
+    /// Omi Telepath random voice matchmaking queue: (user_id, display_name)
+    pub telepath_queue: Arc<Mutex<Vec<(Uuid, String)>>>,
 }
 
 impl AppState {
@@ -25,6 +27,7 @@ impl AppState {
             config: Arc::new(config),
             jwks: Arc::new(jwks),
             hub: Arc::new(DashMap::new()),
+            telepath_queue: Arc::new(Mutex::new(Vec::new())),
         }
     }
 

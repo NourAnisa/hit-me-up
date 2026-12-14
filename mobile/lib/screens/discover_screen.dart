@@ -14,6 +14,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Map<String, dynamic>? _me;
   List<Map<String, dynamic>> _users = [];
   bool _loading = true;
+  bool _onlineOnly = false;
+  String? _genderFilter;
   final Set<String> _heySent = {};
 
   @override
@@ -27,7 +29,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     try {
       final results = await Future.wait([
         apiClient.getMe(),
-        apiClient.discoverUsers(),
+        apiClient.discoverUsers(gender: _genderFilter, onlineOnly: _onlineOnly),
       ]);
       if (mounted) {
         setState(() {
@@ -132,10 +134,58 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       color: kHitMeUpOrange,
       onRefresh: _load,
       child: ListView.separated(
-        itemCount: _users.length + 1,
+        itemCount: _users.length + 2,
         separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
         itemBuilder: (_, index) {
           if (index == 0) {
+            // Omi-style Quick Filter Strip (All / Online / Female / Male)
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  FilterChip(
+                    label: const Text('Online Now'),
+                    selected: _onlineOnly,
+                    selectedColor: const Color(0xFFFFD8C8),
+                    onSelected: (v) {
+                      setState(() => _onlineOnly = v);
+                      _load();
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('All'),
+                    selected: _genderFilter == null,
+                    onSelected: (_) {
+                      setState(() => _genderFilter = null);
+                      _load();
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  ChoiceChip(
+                    label: const Text('Female'),
+                    selected: _genderFilter == 'female',
+                    onSelected: (_) {
+                      setState(() => _genderFilter = 'female');
+                      _load();
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  ChoiceChip(
+                    label: const Text('Male'),
+                    selected: _genderFilter == 'male',
+                    onSelected: (_) {
+                      setState(() => _genderFilter = 'male');
+                      _load();
+                    },
+                  ),
+                ],
+              ),
+            );
+          }
+
+          if (index == 1) {
             // Pinned "YOUR NAME / Your Status here ;-)" card at top of Browse
             return Container(
               color: const Color(0xFFFFF5F0),
@@ -194,7 +244,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             );
           }
 
-          final item = _users[index - 1];
+          final item = _users[index - 2];
           final p = Map<String, dynamic>.from(item['profile'] as Map);
           final online = item['online'] == true;
           final peerId = p['id'] as String;

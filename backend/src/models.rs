@@ -15,6 +15,8 @@ pub struct Profile {
     pub gender: String,
     pub mbti: String,
     pub hey_count: i32,
+    pub is_vip: bool,
+    pub love_style: String,
     pub boosted_until: Option<DateTime<Utc>>,
     pub notifications_enabled: bool,
     pub is_banned: bool,
@@ -31,6 +33,7 @@ pub struct UpdateProfileRequest {
     pub avatar_url: Option<String>,
     pub gender: Option<String>,
     pub mbti: Option<String>,
+    pub love_style: Option<String>,
     pub push_token: Option<String>,
     pub notifications_enabled: Option<bool>,
 }
@@ -38,6 +41,9 @@ pub struct UpdateProfileRequest {
 #[derive(Debug, Deserialize)]
 pub struct DiscoverQuery {
     pub country: Option<String>,
+    pub gender: Option<String>,
+    pub mbti: Option<String>,
+    pub online_only: Option<bool>,
     pub limit: Option<i64>,
 }
 

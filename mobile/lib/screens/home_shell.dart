@@ -6,6 +6,7 @@ import '../services/ws_service.dart';
 import 'chat_list_screen.dart';
 import 'discover_screen.dart';
 import 'games/games_hub_screen.dart';
+import 'omi_hub_screen.dart';
 import 'profile_screen.dart';
 import 'voice_call_screen.dart';
 
@@ -126,6 +127,14 @@ class _HomeShellState extends State<HomeShell> {
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'Telepath, Quiz & Who Hey!',
+              icon: const Icon(Icons.bolt, size: 26),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const OmiHubScreen()),
+              ),
+            ),
             IconButton(
               tooltip: 'Otter Mini-Games',
               icon: const Icon(Icons.star_border, size: 26),

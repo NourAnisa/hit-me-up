@@ -19,7 +19,7 @@ pub async fn get_me(
     let profile = sqlx::query_as::<_, Profile>(
         r#"
         select id, username, display_name, bio, trim(country_code) as country_code,
-               avatar_url, gender, mbti, hey_count, boosted_until,
+               avatar_url, gender, mbti, hey_count, is_vip, love_style, boosted_until,
                notifications_enabled, is_banned, last_seen_at, created_at
         from public.profiles
         where id = $1
@@ -65,12 +65,13 @@ pub async fn update_me(
             avatar_url = coalesce($6, avatar_url),
             gender = coalesce($7, gender),
             mbti = coalesce(upper($8), mbti),
-            push_token = coalesce($9, push_token),
-            notifications_enabled = coalesce($10, notifications_enabled),
+            love_style = coalesce($9, love_style),
+            push_token = coalesce($10, push_token),
+            notifications_enabled = coalesce($11, notifications_enabled),
             last_seen_at = now()
         where id = $1
         returning id, username, display_name, bio, trim(country_code) as country_code,
-                  avatar_url, gender, mbti, hey_count, boosted_until,
+                  avatar_url, gender, mbti, hey_count, is_vip, love_style, boosted_until,
                   notifications_enabled, is_banned, last_seen_at, created_at
         "#,
     )
@@ -82,6 +83,7 @@ pub async fn update_me(
     .bind(req.avatar_url)
     .bind(req.gender)
     .bind(req.mbti)
+    .bind(req.love_style)
     .bind(req.push_token)
     .bind(req.notifications_enabled)
     .fetch_one(&state.db)
@@ -116,40 +118,50 @@ pub async fn discover_users(
     Query(query): Query<DiscoverQuery>,
 ) -> AppResult<Json<Vec<Value>>> {
     let limit = query.limit.unwrap_or(30).clamp(1, 100);
-    let country = query.country.map(|c| c.to_uppercase());
+    let country = query.country.filter(|s| !s.is_empty()).map(|c| c.to_uppercase());
+    let gender = query.gender.filter(|s| !s.is_empty());
+    let mbti = query.mbti.filter(|s| !s.is_empty()).map(|m| m.to_uppercase());
+    let online_only = query.online_only.unwrap_or(false);
 
     let profiles = sqlx::query_as::<_, Profile>(
         r#"
         select p.id, p.username, p.display_name, p.bio, trim(p.country_code) as country_code,
-               p.avatar_url, p.gender, p.mbti, p.hey_count, p.boosted_until,
+               p.avatar_url, p.gender, p.mbti, p.hey_count, p.is_vip, p.love_style, p.boosted_until,
                p.notifications_enabled, p.is_banned, p.last_seen_at, p.created_at
         from public.profiles p
         where p.id <> $1
           and p.is_banned = false
           and ($2::text is null or trim(p.country_code) = $2)
+          and ($3::text is null or p.gender = $3)
+          and ($4::text is null or p.mbti = $4)
           and not exists (
               select 1 from public.blocked_users b
               where (b.blocker_id = $1 and b.blocked_id = p.id)
                  or (b.blocker_id = p.id and b.blocked_id = $1)
           )
         order by (p.boosted_until is not null and p.boosted_until > now()) desc, p.last_seen_at desc
-        limit $3
+        limit $5
         "#,
     )
     .bind(auth.user_id)
     .bind(country)
+    .bind(gender)
+    .bind(mbti)
     .bind(limit)
     .fetch_all(&state.db)
     .await?;
 
-    let enriched = profiles
+    let enriched: Vec<Value> = profiles
         .into_iter()
-        .map(|p| {
+        .filter_map(|p| {
             let online = state.is_online(p.id);
-            json!({
+            if online_only && !online {
+                return None;
+            }
+            Some(json!({
                 "profile": p,
                 "online": online
-            })
+            }))
         })
         .collect();
 

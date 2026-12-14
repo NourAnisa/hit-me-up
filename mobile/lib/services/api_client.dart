@@ -43,9 +43,17 @@ class ApiClient {
     await _handle(await _http.delete(_uri('/api/v1/me'), headers: _headers));
   }
 
-  Future<List<Map<String, dynamic>>> discoverUsers({String? country}) async {
+  Future<List<Map<String, dynamic>>> discoverUsers({
+    String? country,
+    String? gender,
+    String? mbti,
+    bool onlineOnly = false,
+  }) async {
     final q = <String, String>{'limit': '30'};
     if (country != null && country.isNotEmpty) q['country'] = country;
+    if (gender != null && gender.isNotEmpty) q['gender'] = gender;
+    if (mbti != null && mbti.isNotEmpty) q['mbti'] = mbti;
+    if (onlineOnly) q['online_only'] = 'true';
     final list = await _handle(await _http.get(_uri('/api/v1/users/discover', q), headers: _headers));
     return List<Map<String, dynamic>>.from(list as List);
   }
@@ -146,6 +154,23 @@ class ApiClient {
     );
     return List<Map<String, dynamic>>.from(list as List);
   }
+
+  // --- Omi-style Features (See Who Hey!'d Me, Turbo Boost, Daily Quiz) ---
+  Future<Map<String, dynamic>> whoHeyedMe() async =>
+      Map<String, dynamic>.from(await _handle(await _http.get(_uri('/api/v1/omi/who-heyed-me'), headers: _headers)));
+
+  Future<Map<String, dynamic>> activateBoost() async =>
+      Map<String, dynamic>.from(await _handle(await _http.post(_uri('/api/v1/omi/boost'), headers: _headers)));
+
+  Future<Map<String, dynamic>> getDailyQuiz() async =>
+      Map<String, dynamic>.from(await _handle(await _http.get(_uri('/api/v1/omi/quiz'), headers: _headers)));
+
+  Future<Map<String, dynamic>> submitDailyQuiz(List<Map<String, dynamic>> answers) async =>
+      Map<String, dynamic>.from(await _handle(await _http.post(
+        _uri('/api/v1/omi/quiz'),
+        headers: _headers,
+        body: jsonEncode({'answers': answers}),
+      )));
 }
 
 final apiClient = ApiClient();

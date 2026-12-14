@@ -76,6 +76,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/api/v1/games/leaderboard/{game_type}",
             get(routes::games::leaderboard),
         )
+        // Omi-style Features (See Who Hey!'d Me, Turbo Boost, Daily Love-Style Quiz)
+        .route("/api/v1/omi/who-heyed-me", get(routes::omi::who_heyed_me))
+        .route("/api/v1/omi/boost", post(routes::omi::activate_boost))
+        .route(
+            "/api/v1/omi/quiz",
+            get(routes::omi::get_daily_quiz).post(routes::omi::submit_daily_quiz),
+        )
         .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any))
         .layer(TraceLayer::new_for_http())
         .with_state(state);

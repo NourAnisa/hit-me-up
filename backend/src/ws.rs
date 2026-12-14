@@ -51,6 +51,11 @@ pub enum WsClientEvent {
     CallReject {
         peer_user_id: Uuid,
     },
+    // Omi Telepath Random Blind Voice Matchmaking
+    TelepathJoin {
+        display_name: String,
+    },
+    TelepathLeave,
 }
 
 pub async fn ws_handler(
@@ -171,6 +176,34 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: Uuid) {
                         });
                         state.send_to_user(peer_user_id, &out.to_string());
                     }
+                    WsClientEvent::TelepathJoin { display_name } => {
+                        let mut q = state.telepath_queue.lock().await;
+                        q.retain(|(uid, _)| *uid != user_id && state.is_online(*uid));
+                        if let Some((peer_id, peer_name)) = q.pop() {
+                            drop(q);
+                            let msg_for_me = serde_json::json!({
+                                "type": "telepath_matched",
+                                "peer_user_id": peer_id,
+                                "peer_name": peer_name,
+                                "should_initiate": true
+                            });
+                            let msg_for_peer = serde_json::json!({
+                                "type": "telepath_matched",
+                                "peer_user_id": user_id,
+                                "peer_name": display_name,
+                                "should_initiate": false
+                            });
+                            state.send_to_user(user_id, &msg_for_me.to_string());
+                            state.send_to_user(peer_id, &msg_for_peer.to_string());
+                        } else {
+                            q.push((user_id, display_name));
+                            state.send_to_user(user_id, r#"{"type":"telepath_waiting"}"#);
+                        }
+                    }
+                    WsClientEvent::TelepathLeave => {
+                        let mut q = state.telepath_queue.lock().await;
+                        q.retain(|(uid, _)| *uid != user_id);
+                    }
                 }
             }
         } else if matches!(msg, WsMessage::Close(_)) {
@@ -179,6 +212,10 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: Uuid) {
     }
 
     state.hub.remove(&user_id);
+    {
+        let mut q = state.telepath_queue.lock().await;
+        q.retain(|(uid, _)| *uid != user_id);
+    }
     send_task.abort();
     tracing::info!(%user_id, "WebSocket disconnected");
 }

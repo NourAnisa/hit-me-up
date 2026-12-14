@@ -179,12 +179,19 @@ pub async fn send_message(
         .execute(&state.db)
         .await;
 
-    // Increment Hey! popularity counter when sending a Hey! greeting
+    // Increment Hey! popularity counter & record hey_likes (Omi "See Who Likes You")
     if content.contains("Hey!") && content.len() <= 12 {
         let _ = sqlx::query("update public.profiles set hey_count = hey_count + 1 where id = $1")
             .bind(peer_id)
             .execute(&state.db)
             .await;
+        let _ = sqlx::query(
+            "insert into public.hey_likes (sender_id, receiver_id) values ($1, $2) on conflict do nothing",
+        )
+        .bind(auth.user_id)
+        .bind(peer_id)
+        .execute(&state.db)
+        .await;
     }
 
     // Push real-time event via WebSocket hub (replaces Pusher)
