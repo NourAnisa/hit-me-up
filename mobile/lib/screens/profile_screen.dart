@@ -403,7 +403,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     ? const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
                                     : (_avatarUrl == null || _avatarUrl!.isEmpty)
                                         ? Text(
-                                            name.substring(0, 1).toUpperCase(),
+                                            name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
                                             style: const TextStyle(
                                               color: Colors.white,
                                               fontSize: 34,

@@ -87,7 +87,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   child: (avatarUrl != null && avatarUrl.isNotEmpty)
                       ? null
                       : Text(
-                          peerName.substring(0, 1).toUpperCase(),
+                          peerName.trim().isEmpty ? '?' : peerName.trim()[0].toUpperCase(),
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                 ),

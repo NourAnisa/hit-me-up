@@ -228,7 +228,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                         radius: 40,
                         backgroundColor: Colors.white24,
                         child: Text(
-                          widget.myName.substring(0, 1).toUpperCase(),
+                          widget.myName.trim().isEmpty ? '?' : widget.myName.trim()[0].toUpperCase(),
                           style: const TextStyle(fontSize: 32, color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -255,7 +255,7 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                         radius: 40,
                         backgroundColor: Colors.white24,
                         child: Text(
-                          widget.peerName.substring(0, 1).toUpperCase(),
+                          widget.peerName.trim().isEmpty ? '?' : widget.peerName.trim()[0].toUpperCase(),
                           style: const TextStyle(fontSize: 32, color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                       ),

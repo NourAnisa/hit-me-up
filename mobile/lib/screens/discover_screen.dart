@@ -419,7 +419,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     child: (_me?['avatar_url']?.toString().isNotEmpty == true)
                         ? null
                         : Text(
-                            myName.substring(0, 1).toUpperCase(),
+                            myName.trim().isEmpty ? '?' : myName.trim()[0].toUpperCase(),
                             style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
                           ),
                   ),
@@ -511,7 +511,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         child: (p['avatar_url']?.toString().isNotEmpty == true)
                             ? null
                             : Text(
-                                name.substring(0, 1).toUpperCase(),
+                                name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
                                 style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                               ),
                       ),
