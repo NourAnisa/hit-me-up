@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart';
 import '../services/api_client.dart';
@@ -16,9 +17,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _country = 'ID';
   String _gender = 'unspecified';
   String _mbti = '';
+  String? _avatarUrl;
   int _heyCount = 0;
   bool _notifications = true;
   bool _loading = true;
+  bool _uploadingAvatar = false;
   bool _editing = false;
 
   @override
@@ -37,12 +40,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _country = (me['country_code']?.toString() ?? 'ID').trim();
         _gender = me['gender']?.toString() ?? 'unspecified';
         _mbti = (me['mbti']?.toString() ?? '').trim();
+        _avatarUrl = me['avatar_url']?.toString();
         _heyCount = (me['hey_count'] as int?) ?? 0;
         _notifications = me['notifications_enabled'] != false;
         _loading = false;
       });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _uploadAvatar() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80, maxWidth: 512);
+    if (picked == null) return;
+    setState(() => _uploadingAvatar = true);
+    try {
+      final bytes = await picked.readAsBytes();
+      final uid = Supabase.instance.client.auth.currentUser!.id;
+      final path = '$uid/avatar_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await Supabase.instance.client.storage.from('avatars').uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+          );
+      final publicUrl = Supabase.instance.client.storage.from('avatars').getPublicUrl(path);
+      await apiClient.updateMe({'avatar_url': publicUrl});
+      if (mounted) {
+        setState(() => _avatarUrl = publicUrl);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Foto profil berhasil diperbarui!')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal upload avatar: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingAvatar = false);
     }
   }
 
@@ -145,45 +178,68 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
                   child: Column(
                     children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(3),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: kHitMeUpOrange, width: 2.5),
+                      GestureDetector(
+                        onTap: _uploadingAvatar ? null : _uploadAvatar,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: kHitMeUpOrange, width: 2.5),
+                              ),
+                              child: CircleAvatar(
+                                radius: 42,
+                                backgroundColor: kHitMeUpNavy,
+                                backgroundImage: (_avatarUrl != null && _avatarUrl!.isNotEmpty)
+                                    ? NetworkImage(_avatarUrl!)
+                                    : null,
+                                child: _uploadingAvatar
+                                    ? const CircularProgressIndicator(color: Colors.white, strokeWidth: 2)
+                                    : (_avatarUrl == null || _avatarUrl!.isEmpty)
+                                        ? Text(
+                                            name.substring(0, 1).toUpperCase(),
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 34,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          )
+                                        : null,
+                              ),
                             ),
-                            child: CircleAvatar(
-                              radius: 42,
-                              backgroundColor: kHitMeUpNavy,
-                              child: Text(
-                                name.substring(0, 1).toUpperCase(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 34,
-                                  fontWeight: FontWeight.bold,
+                            Positioned(
+                              right: -6,
+                              bottom: -4,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFC2185B),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: Colors.white, width: 2),
+                                ),
+                                child: Text(
+                                  '$_heyCount Hey!',
+                                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
                                 ),
                               ),
                             ),
-                          ),
-                          Positioned(
-                            right: -6,
-                            bottom: -4,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFC2185B),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.white, width: 2),
-                              ),
-                              child: Text(
-                                '$_heyCount Hey!',
-                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                            Positioned(
+                              left: -2,
+                              bottom: -2,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: kHitMeUpOrange,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 2),
+                                ),
+                                child: const Icon(Icons.camera_alt, size: 14, color: Colors.white),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 14),
                       Text(name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500)),

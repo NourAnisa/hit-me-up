@@ -2,6 +2,7 @@ mod auth;
 mod config;
 mod error;
 mod models;
+mod push;
 mod routes;
 mod state;
 mod ws;
@@ -46,6 +47,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Router::new()
         .route("/healthz", get(routes::health::healthz))
         .route("/auth/verified", get(routes::health::auth_verified))
+        .route("/privacy", get(routes::health::privacy_policy))
+        .route("/terms", get(routes::health::terms_of_use))
         .route("/ws", get(ws::ws_handler))
         // Profile & Discovery
         .route(

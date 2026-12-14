@@ -196,10 +196,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   CircleAvatar(
                     radius: 26,
                     backgroundColor: kHitMeUpOrange,
-                    child: Text(
-                      myName.substring(0, 1).toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-                    ),
+                    backgroundImage: (_me?['avatar_url']?.toString().isNotEmpty == true)
+                        ? NetworkImage(_me!['avatar_url'].toString())
+                        : null,
+                    child: (_me?['avatar_url']?.toString().isNotEmpty == true)
+                        ? null
+                        : Text(
+                            myName.substring(0, 1).toUpperCase(),
+                            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                          ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -283,10 +288,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       child: CircleAvatar(
                         radius: 24,
                         backgroundColor: kHitMeUpNavy,
-                        child: Text(
-                          name.substring(0, 1).toUpperCase(),
-                          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
+                        backgroundImage: (p['avatar_url']?.toString().isNotEmpty == true)
+                            ? NetworkImage(p['avatar_url'].toString())
+                            : null,
+                        child: (p['avatar_url']?.toString().isNotEmpty == true)
+                            ? null
+                            : Text(
+                                name.substring(0, 1).toUpperCase(),
+                                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                              ),
                       ),
                     ),
                     if (online)

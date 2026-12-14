@@ -142,6 +142,15 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: Uuid) {
                             "sdp": sdp
                         });
                         state.send_to_user(peer_user_id, &out.to_string());
+                        if !state.is_online(peer_user_id) {
+                            crate::push::notify_user_async(
+                                state.db.clone(),
+                                peer_user_id,
+                                format!("{caller_name} menelepon..."),
+                                "Panggilan suara masuk di Hit Me Up".to_string(),
+                                "call_offer",
+                            );
+                        }
                     }
                     WsClientEvent::CallAnswer { peer_user_id, sdp } => {
                         let out = serde_json::json!({

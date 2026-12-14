@@ -194,13 +194,29 @@ pub async fn send_message(
         .await;
     }
 
-    // Push real-time event via WebSocket hub (replaces Pusher)
+    // Push real-time event via WebSocket hub
     let ws_event = json!({
         "type": "new_message",
         "message": &msg
     })
     .to_string();
     state.send_to_user(peer_id, &ws_event);
+
+    // Dispatch push notification if recipient is offline
+    if !state.is_online(peer_id) {
+        let preview = if msg_type == "image" {
+            "Mengirim foto sementara (3d)".to_string()
+        } else {
+            content.chars().take(80).collect()
+        };
+        crate::push::notify_user_async(
+            state.db.clone(),
+            peer_id,
+            "Pesan Baru di Hit Me Up".to_string(),
+            preview,
+            "new_message",
+        );
+    }
 
     Ok(Json(msg))
 }
