@@ -5,6 +5,9 @@ import 'screens/auth_screen.dart';
 import 'screens/home_shell.dart';
 import 'services/ws_service.dart';
 
+const kHitMeUpOrange = Color(0xFFFF6B35);
+const kHitMeUpNavy = Color(0xFF002B6B);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
@@ -24,19 +27,18 @@ class HitMeUpApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
+        scaffoldBackgroundColor: Colors.white,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF002B6B),
-          primary: const Color(0xFF002B6B),
-          secondary: const Color(0xFFFF6B00),
+          seedColor: kHitMeUpOrange,
+          primary: kHitMeUpOrange,
+          secondary: kHitMeUpNavy,
+          surface: Colors.white,
           brightness: Brightness.light,
         ),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF002B6B),
-          secondary: const Color(0xFFFF6B00),
-          brightness: Brightness.dark,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: kHitMeUpOrange,
+          foregroundColor: Colors.white,
+          elevation: 0,
         ),
       ),
       home: const _AuthGate(),

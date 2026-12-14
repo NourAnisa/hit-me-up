@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../main.dart';
 import '../services/api_client.dart';
 import 'chat_screen.dart';
 
@@ -10,9 +11,10 @@ class DiscoverScreen extends StatefulWidget {
 }
 
 class _DiscoverScreenState extends State<DiscoverScreen> {
+  Map<String, dynamic>? _me;
   List<Map<String, dynamic>> _users = [];
-  String? _country;
   bool _loading = true;
+  final Set<String> _heySent = {};
 
   @override
   void initState() {
@@ -23,8 +25,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final res = await apiClient.discoverUsers(country: _country);
-      if (mounted) setState(() => _users = res);
+      final results = await Future.wait([
+        apiClient.getMe(),
+        apiClient.discoverUsers(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _me = results[0] as Map<String, dynamic>;
+          _users = results[1] as List<Map<String, dynamic>>;
+        });
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
@@ -34,19 +44,56 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
   }
 
-  Future<void> _openChat(Map<String, dynamic> profile) async {
+  Future<void> _editQuickStatus() async {
+    final ctrl = TextEditingController(text: _me?['bio']?.toString() ?? '');
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Update Your Status'),
+        content: TextField(
+          controller: ctrl,
+          maxLength: 80,
+          decoration: const InputDecoration(
+            hintText: 'Your Status here ;-)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kHitMeUpOrange),
+            onPressed: () => Navigator.pop(context, ctrl.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (saved == null) return;
+    final updated = await apiClient.updateMe({'bio': saved});
+    if (mounted) setState(() => _me = updated);
+  }
+
+  Future<void> _tapHey(Map<String, dynamic> profile) async {
+    final peerId = profile['id'] as String;
+    final peerName = (profile['display_name']?.toString().isNotEmpty == true)
+        ? profile['display_name'].toString()
+        : profile['username'].toString();
     try {
-      final conv = await apiClient.getOrCreateConversation(profile['id'] as String);
+      final conv = await apiClient.getOrCreateConversation(peerId);
+      final convId = conv['id'] as String;
+      // Iconic 1-tap "Hey!" ignition
+      if (!_heySent.contains(peerId)) {
+        await apiClient.sendMessage(convId, content: '✋ Hey!');
+        if (mounted) setState(() => _heySent.add(peerId));
+      }
       if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => ChatScreen(
-            conversationId: conv['id'] as String,
-            peerUserId: profile['id'] as String,
-            peerName: (profile['display_name'] as String?)?.isNotEmpty == true
-                ? profile['display_name'] as String
-                : profile['username'] as String,
+            conversationId: convId,
+            peerUserId: peerId,
+            peerName: peerName,
           ),
         ),
       );
@@ -57,77 +104,231 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
   }
 
+  String _relativeTime(String? iso) {
+    if (iso == null) return 'Just now';
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return 'Just now';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 2) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} min';
+    if (diff.inHours < 24) return '${diff.inHours} hr';
+    return '${diff.inDays}d';
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Discover'),
-        actions: [
-          DropdownButton<String?>(
-            value: _country,
-            underline: const SizedBox.shrink(),
-            hint: const Text('All'),
-            items: const [
-              DropdownMenuItem(value: null, child: Text('Semua Negara')),
-              DropdownMenuItem(value: 'ID', child: Text('Indonesia (ID)')),
-              DropdownMenuItem(value: 'JP', child: Text('Japan (JP)')),
-              DropdownMenuItem(value: 'US', child: Text('USA (US)')),
-              DropdownMenuItem(value: 'MY', child: Text('Malaysia (MY)')),
-            ],
-            onChanged: (v) {
-              setState(() => _country = v);
-              _load();
-            },
-          ),
-          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _users.isEmpty
-              ? const Center(child: Text('Belum ada user aktif di filter ini.'))
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView.builder(
-                    itemCount: _users.length,
-                    itemBuilder: (_, i) {
-                      final item = _users[i];
-                      final p = Map<String, dynamic>.from(item['profile'] as Map);
-                      final online = item['online'] == true;
-                      return ListTile(
-                        leading: Stack(
-                          children: [
-                            CircleAvatar(
-                              child: Text((p['username'] as String).substring(0, 1).toUpperCase()),
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator(color: kHitMeUpOrange));
+    }
+
+    final myName = (_me?['display_name']?.toString().isNotEmpty == true)
+        ? _me!['display_name'].toString()
+        : (_me?['username']?.toString() ?? 'YOUR NAME');
+    final myStatus = (_me?['bio']?.toString().isNotEmpty == true)
+        ? _me!['bio'].toString()
+        : 'Your Status here ;-)';
+
+    return RefreshIndicator(
+      color: kHitMeUpOrange,
+      onRefresh: _load,
+      child: ListView.separated(
+        itemCount: _users.length + 1,
+        separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
+        itemBuilder: (_, index) {
+          if (index == 0) {
+            // Pinned "YOUR NAME / Your Status here ;-)" card at top of Browse
+            return Container(
+              color: const Color(0xFFFFF5F0),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: kHitMeUpOrange,
+                    child: Text(
+                      myName.substring(0, 1).toUpperCase(),
+                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          myName,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        ),
+                        const SizedBox(height: 6),
+                        InkWell(
+                          onTap: _editQuickStatus,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFD8C8),
+                              borderRadius: BorderRadius.circular(6),
                             ),
-                            if (online)
-                              Positioned(
-                                right: 0,
-                                bottom: 0,
-                                child: Container(
-                                  width: 11,
-                                  height: 11,
-                                  decoration: BoxDecoration(
-                                    color: Colors.green,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.white, width: 2),
-                                  ),
-                                ),
+                            child: Text(myStatus, style: const TextStyle(fontSize: 14)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: _editQuickStatus,
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Column(
+                        children: [
+                          Icon(Icons.edit_note, size: 28, color: Colors.black54),
+                          Text('Edit', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final item = _users[index - 1];
+          final p = Map<String, dynamic>.from(item['profile'] as Map);
+          final online = item['online'] == true;
+          final peerId = p['id'] as String;
+          final name = (p['display_name']?.toString().isNotEmpty == true)
+              ? p['display_name'].toString()
+              : p['username'].toString();
+          final cc = (p['country_code']?.toString() ?? 'ID').trim();
+          final bio = (p['bio']?.toString().isNotEmpty == true)
+              ? p['bio'].toString()
+              : 'Hey! Let\'s chat :)';
+          final sent = _heySent.contains(peerId);
+
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Stack(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: online ? kHitMeUpOrange : Colors.blueGrey.shade200,
+                          width: 2,
+                        ),
+                      ),
+                      child: CircleAvatar(
+                        radius: 24,
+                        backgroundColor: kHitMeUpNavy,
+                        child: Text(
+                          name.substring(0, 1).toUpperCase(),
+                          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                    if (online)
+                      Positioned(
+                        right: 1,
+                        bottom: 1,
+                        child: Container(
+                          width: 11,
+                          height: 11,
+                          decoration: BoxDecoration(
+                            color: Colors.green,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (index <= 2)
+                            Container(
+                              margin: const EdgeInsets.only(right: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: Colors.red.shade700,
+                                borderRadius: BorderRadius.circular(3),
                               ),
-                          ],
+                              child: const Text(
+                                'NEW',
+                                style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          Expanded(
+                            child: Text(
+                              '$name ($cc)',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                            ),
+                          ),
+                          Text(
+                            online ? 'Just now' : _relativeTime(p['last_seen_at']?.toString()),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontStyle: FontStyle.italic,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF2F2F2),
+                          borderRadius: BorderRadius.circular(6),
                         ),
-                        title: Text(p['display_name']?.toString().isNotEmpty == true
-                            ? p['display_name'].toString()
-                            : p['username'].toString()),
-                        subtitle: Text('${p['country_code']} • ${p['bio'] ?? ''}'),
-                        trailing: FilledButton.tonal(
-                          onPressed: () => _openChat(p),
-                          child: const Text('Chat'),
-                        ),
-                      );
-                    },
+                        child: Text(bio, style: const TextStyle(fontSize: 13.5, color: Colors.black87)),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(width: 10),
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _tapHey(p),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.back_hand_outlined,
+                          size: 28,
+                          color: sent ? kHitMeUpOrange : Colors.grey.shade600,
+                        ),
+                        Text(
+                          'Hey!',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: sent ? kHitMeUpOrange : Colors.grey.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

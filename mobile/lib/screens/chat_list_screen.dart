@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../main.dart';
 import '../services/api_client.dart';
 import 'chat_screen.dart';
 
@@ -33,40 +34,54 @@ class _ChatListScreenState extends State<ChatListScreen> {
   @override
   Widget build(BuildContext context) {
     final myId = Supabase.instance.client.auth.currentUser?.id ?? '';
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Chats'),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _convs.isEmpty
-              ? const Center(child: Text('Belum ada percakapan. Mulai dari tab Discover!'))
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView.builder(
-                    itemCount: _convs.length,
-                    itemBuilder: (_, i) {
-                      final c = _convs[i];
-                      final peerId = c['user_a'] == myId ? c['user_b'] : c['user_a'];
-                      return ListTile(
-                        leading: const CircleAvatar(child: Icon(Icons.person)),
-                        title: Text('Chat ${peerId.toString().substring(0, 8)}'),
-                        subtitle: Text('Terakhir aktif: ${c['last_message_at']}'),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ChatScreen(
-                              conversationId: c['id'] as String,
-                              peerUserId: peerId as String,
-                              peerName: 'User ${peerId.toString().substring(0, 6)}',
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator(color: kHitMeUpOrange));
+    }
+    if (_convs.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.back_hand_outlined, size: 52, color: kHitMeUpOrange.withValues(alpha: 0.6)),
+            const SizedBox(height: 12),
+            const Text('No chats yet!\nTap "Hey!" on Browse to start chatting in 5 seconds.',
+                textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      color: kHitMeUpOrange,
+      onRefresh: _load,
+      child: ListView.separated(
+        itemCount: _convs.length,
+        separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
+        itemBuilder: (_, i) {
+          final c = _convs[i];
+          final peerId = (c['user_a'] == myId ? c['user_b'] : c['user_a']).toString();
+          final shortName = 'User ${peerId.substring(0, 6)}';
+          return ListTile(
+            leading: const CircleAvatar(
+              backgroundColor: kHitMeUpOrange,
+              child: Icon(Icons.sentiment_satisfied_alt, color: Colors.white),
+            ),
+            title: Text(shortName, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: const Text('Tap to continue chatting'),
+            trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ChatScreen(
+                  conversationId: c['id'] as String,
+                  peerUserId: peerId,
+                  peerName: shortName,
                 ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../main.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -9,16 +10,18 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
+  bool _showForm = false;
+  bool _isSignUp = true;
+  bool _acceptedTerms = true;
+  bool _loading = false;
+
+  final _username = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _username = TextEditingController();
-  bool _isSignUp = false;
-  bool _acceptedTerms = false;
-  bool _loading = false;
 
   Future<void> _submit() async {
     if (_isSignUp && !_acceptedTerms) {
-      _toast('Setujui Syarat & Ketentuan terlebih dahulu.');
+      _toast('Setujui Terms of Use terlebih dahulu.');
       return;
     }
     setState(() => _loading = true);
@@ -33,7 +36,7 @@ class _AuthScreenState extends State<AuthScreen> {
             'display_name': _username.text.trim(),
           },
         );
-        _toast('Akun dibuat! Cek email jika verifikasi aktif.');
+        _toast('Akun dibuat! Cek email konfirmasi atau langsung masuk.');
       } else {
         await auth.signInWithPassword(
           email: _email.text.trim(),
@@ -54,7 +57,104 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_showForm) {
+      // Exact Hit Me Up Start Page
+      return Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 36),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 380),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'Hit Me Up',
+                      style: TextStyle(
+                        fontSize: 42,
+                        fontWeight: FontWeight.w800,
+                        color: kHitMeUpOrange,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      "Let's chat with new people\nin 5 seconds.",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: kHitMeUpOrange,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 84),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: kHitMeUpOrange,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onPressed: () => setState(() => _showForm = true),
+                        child: const Text(
+                          'START',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    TextButton(
+                      onPressed: () {
+                        showDialog(
+                          context: context,
+                          builder: (_) => AlertDialog(
+                            title: const Text('Terms of Use'),
+                            content: const Text(
+                              'Bersikap sopan, dilarang mengirim spam, pelecehan, atau konten ilegal. Pengguna yang melanggar dapat diblokir/dilaporkan.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const Text('OK'),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Terms of Use',
+                        style: TextStyle(color: kHitMeUpOrange, fontSize: 14),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        title: Text(_isSignUp ? 'Sign Up' : 'Sign In'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => setState(() => _showForm = false),
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -64,25 +164,11 @@ class _AuthScreenState extends State<AuthScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.chat_bubble_rounded, size: 64, color: Color(0xFFFF6B00)),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Hit Me Up',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Chat santai & main mini-game bareng teman baru',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 32),
                   if (_isSignUp) ...[
                     TextField(
                       controller: _username,
                       decoration: const InputDecoration(
-                        labelText: 'Username',
+                        labelText: 'Your Name / Username',
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -109,25 +195,41 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 8),
                     CheckboxListTile(
                       value: _acceptedTerms,
+                      activeColor: kHitMeUpOrange,
                       onChanged: (v) => setState(() => _acceptedTerms = v ?? false),
                       contentPadding: EdgeInsets.zero,
                       title: const Text(
-                        'Saya menyetujui Syarat & Ketentuan serta larangan konten kasar/spam (EULA).',
+                        'I agree to the Terms of Use (no spam or harassment).',
                         style: TextStyle(fontSize: 13),
                       ),
                     ),
                   ],
                   const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _loading ? null : _submit,
-                    child: _loading
-                        ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(_isSignUp ? 'Daftar' : 'Masuk'),
+                  SizedBox(
+                    height: 48,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kHitMeUpOrange,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: _loading ? null : _submit,
+                      child: _loading
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : Text(_isSignUp ? 'START CHATTING' : 'SIGN IN'),
+                    ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   TextButton(
                     onPressed: () => setState(() => _isSignUp = !_isSignUp),
-                    child: Text(_isSignUp ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'),
+                    child: Text(
+                      _isSignUp ? 'Already have an account? Sign In' : 'New here? Create Account',
+                      style: const TextStyle(color: kHitMeUpOrange),
+                    ),
                   ),
                 ],
               ),
