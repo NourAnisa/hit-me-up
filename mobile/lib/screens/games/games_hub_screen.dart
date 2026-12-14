@@ -5,7 +5,8 @@ import 'find_me_game.dart';
 import 'gun_strike_game.dart';
 
 class GamesHubScreen extends StatefulWidget {
-  const GamesHubScreen({super.key});
+  final bool embedded;
+  const GamesHubScreen({super.key, this.embedded = false});
 
   @override
   State<GamesHubScreen> createState() => _GamesHubScreenState();
@@ -36,10 +37,8 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Mini-Games')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+    final content = ListView(
+      padding: const EdgeInsets.all(16),
         children: [
           _GameCard(
             title: 'Catch Otter',
@@ -110,8 +109,13 @@ class _GamesHubScreenState extends State<GamesHubScreen> {
                 trailing: Text('${row['best_score']} pts', style: const TextStyle(fontWeight: FontWeight.bold)),
               );
             }),
-        ],
-      ),
+      ],
+    );
+
+    if (widget.embedded) return content;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Otter Mini-Games')),
+      body: content,
     );
   }
 }

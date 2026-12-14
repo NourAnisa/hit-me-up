@@ -10,7 +10,8 @@ import 'voice_call_screen.dart';
 
 /// Omi-inspired Hub: Telepath (Random Blind Voice Match), See Who Sent Hey!, Turbo Boost & Daily Love-Style Quiz
 class OmiHubScreen extends StatefulWidget {
-  const OmiHubScreen({super.key});
+  final bool embedded;
+  const OmiHubScreen({super.key, this.embedded = false});
 
   @override
   State<OmiHubScreen> createState() => _OmiHubScreenState();
@@ -136,27 +137,20 @@ class _OmiHubScreenState extends State<OmiHubScreen> {
     final questions = (_quiz?['questions'] as List?) ?? [];
     final loveStyle = _quiz?['love_style']?.toString() ?? '';
 
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: kHitMeUpNavy,
-          foregroundColor: Colors.white,
-          title: const Text('Otter Match & Telepath'),
-          bottom: const TabBar(
-            indicatorColor: kHitMeUpOrange,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white70,
-            tabs: [
-              Tab(icon: Icon(Icons.phone_in_talk), text: 'Telepath'),
-              Tab(icon: Icon(Icons.favorite), text: 'Who Hey!'),
-              Tab(icon: Icon(Icons.psychology), text: 'Quiz'),
-            ],
-          ),
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator(color: kHitMeUpOrange))
-            : TabBarView(
+    final tabBar = const TabBar(
+      indicatorColor: kHitMeUpOrange,
+      labelColor: kHitMeUpNavy,
+      unselectedLabelColor: Colors.grey,
+      tabs: [
+        Tab(icon: Icon(Icons.phone_in_talk, size: 20), text: 'Telepath'),
+        Tab(icon: Icon(Icons.favorite, size: 20), text: 'Who Hey!'),
+        Tab(icon: Icon(Icons.psychology, size: 20), text: 'Quiz'),
+      ],
+    );
+
+    final body = _loading
+        ? const Center(child: CircularProgressIndicator(color: kHitMeUpOrange))
+        : TabBarView(
                 children: [
                   // 1. OMI TELEPATH (Random Blind Voice Match + Turbo Boost)
                   Padding(
@@ -369,7 +363,34 @@ class _OmiHubScreenState extends State<OmiHubScreen> {
                     ],
                   ),
                 ],
-              ),
+              );
+
+    if (widget.embedded) {
+      return DefaultTabController(
+        length: 3,
+        child: Column(
+          children: [
+            Material(color: Colors.white, child: tabBar),
+            Expanded(child: body),
+          ],
+        ),
+      );
+    }
+
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: kHitMeUpOrange,
+          foregroundColor: Colors.white,
+          title: const Text('Telepath & Match'),
+        ),
+        body: Column(
+          children: [
+            Material(color: Colors.white, child: tabBar),
+            Expanded(child: body),
+          ],
+        ),
       ),
     );
   }
