@@ -23,16 +23,14 @@ pub async fn auth_verified() -> Html<&'static str> {
     .card { background:#fff; color:#111; max-width:380px; width:100%; border-radius:16px; padding:32px 24px; text-align:center; box-shadow:0 12px 32px rgba(0,0,0,0.25); }
     .badge { width:64px; height:64px; border-radius:50%; background:#FF6B35; color:#fff; font-size:32px; display:inline-flex; align-items:center; justify-content:center; margin-bottom:16px; }
     h1 { margin:0 0 8px; font-size:22px; color:#002B6B; }
-    p { margin:0 0 20px; color:#555; font-size:15px; line-height:1.5; }
-    .btn { display:inline-block; background:#FF6B35; color:#fff; text-decoration:none; padding:12px 24px; border-radius:10px; font-weight:700; }
+    p { margin:0; color:#555; font-size:15px; line-height:1.5; }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="badge">✓</div>
     <h1>Email Berhasil Diverifikasi!</h1>
-    <p>Akun <strong>Hit Me Up</strong> kamu sudah aktif. Silakan kembali ke aplikasi di HP atau browser lalu klik <strong>Sign In / Masuk</strong>.</p>
-    <a class="btn" href="https://hit-me-up-1.onrender.com">Buka Hit Me Up Web</a>
+    <p>Akun <strong>Hit Me Up</strong> kamu sudah aktif. Silakan kembali ke aplikasi lalu klik <strong>Sign In / Masuk</strong>.</p>
   </div>
 </body>
 </html>"#,
