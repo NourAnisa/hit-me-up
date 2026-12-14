@@ -6,7 +6,6 @@ import '../services/ws_service.dart';
 import 'chat_list_screen.dart';
 import 'discover_screen.dart';
 import 'games/games_hub_screen.dart';
-import 'omi_hub_screen.dart';
 import 'profile_screen.dart';
 import 'voice_call_screen.dart';
 
@@ -24,7 +23,6 @@ class _HomeShellState extends State<HomeShell> {
   static const _pages = [
     DiscoverScreen(),
     ChatListScreen(),
-    OmiHubScreen(embedded: true),
     GamesHubScreen(embedded: true),
     ProfileScreen(),
   ];
@@ -69,7 +67,7 @@ class _HomeShellState extends State<HomeShell> {
             Expanded(child: Text('$callerName is calling...')),
           ],
         ),
-        content: const Text('Accept Otter Voice Call?'),
+        content: const Text('Accept Voice Call?'),
         actions: [
           TextButton(
             onPressed: () {
@@ -158,11 +156,6 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icon(Icons.chat_bubble_outline),
               activeIcon: Icon(Icons.chat_bubble),
               label: 'Chat',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.phone_in_talk_outlined),
-              activeIcon: Icon(Icons.phone_in_talk),
-              label: 'Telepath',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.sports_esports_outlined),

@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../main.dart';
 import '../services/api_client.dart';
+import '../services/ws_service.dart';
 import 'chat_screen.dart';
+import 'omi_hub_screen.dart';
+import 'voice_call_screen.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
@@ -16,12 +20,72 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   bool _loading = true;
   bool _onlineOnly = false;
   String? _genderFilter;
+  bool _telepathSearching = false;
+  StreamSubscription<Map<String, dynamic>>? _telepathSub;
   final Set<String> _heySent = {};
 
   @override
   void initState() {
     super.initState();
     _load();
+    _telepathSub = wsService.events.listen((event) {
+      if (event['type'] == 'telepath_matched' && _telepathSearching && mounted) {
+        setState(() => _telepathSearching = false);
+        final myName = (_me?['display_name']?.toString().isNotEmpty == true)
+            ? _me!['display_name'].toString()
+            : (_me?['username']?.toString() ?? 'Me');
+        if (event['should_initiate'] == true) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => VoiceCallScreen(
+                peerUserId: event['peer_user_id'] as String,
+                peerName: event['peer_name']?.toString() ?? 'Voice Match',
+                myName: myName,
+                isCaller: true,
+              ),
+            ),
+          );
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_telepathSearching) {
+      wsService.send({'type': 'telepath_leave'});
+    }
+    _telepathSub?.cancel();
+    super.dispose();
+  }
+
+  void _toggleInlineTelepath() {
+    if (_telepathSearching) {
+      wsService.send({'type': 'telepath_leave'});
+      setState(() => _telepathSearching = false);
+    } else {
+      final myName = (_me?['display_name']?.toString().isNotEmpty == true)
+          ? _me!['display_name'].toString()
+          : (_me?['username']?.toString() ?? 'Otter');
+      wsService.send({'type': 'telepath_join', 'display_name': myName});
+      setState(() => _telepathSearching = true);
+    }
+  }
+
+  Future<void> _activateQuickBoost() async {
+    try {
+      await apiClient.activateBoost();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('🚀 Profilmu di-Boost ke paling atas selama 1 jam!')),
+      );
+      _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
   }
 
   Future<void> _load() async {
@@ -138,50 +202,102 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFEEEEEE)),
         itemBuilder: (_, index) {
           if (index == 0) {
-            // Omi-style Quick Filter Strip (All / Online / Female / Male)
-            return SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: [
-                  FilterChip(
-                    label: const Text('Online Now'),
-                    selected: _onlineOnly,
-                    selectedColor: const Color(0xFFFFD8C8),
-                    onSelected: (v) {
-                      setState(() => _onlineOnly = v);
-                      _load();
-                    },
+            // Unified Hit Me Up Quick Bar: Inline Telepath Voice Call + Boost + Filters right on Browse!
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _telepathSearching ? Colors.redAccent : kHitMeUpOrange,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          onPressed: _toggleInlineTelepath,
+                          icon: Icon(_telepathSearching ? Icons.graphic_eq : Icons.phone_in_talk, size: 18),
+                          label: Text(
+                            _telepathSearching ? 'Mencari Suara... (Batal)' : 'Telpon Acak (Telepath)',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: kHitMeUpOrange,
+                          side: const BorderSide(color: kHitMeUpOrange),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: _activateQuickBoost,
+                        icon: const Icon(Icons.rocket_launch, size: 17),
+                        label: const Text('Boost', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: 'Who Hey! & Quiz',
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFFFFF3E0),
+                          foregroundColor: kHitMeUpOrange,
+                        ),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const OmiHubScreen()),
+                        ),
+                        icon: const Icon(Icons.favorite, size: 20),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: const Text('All'),
-                    selected: _genderFilter == null,
-                    onSelected: (_) {
-                      setState(() => _genderFilter = null);
-                      _load();
-                    },
+                ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Row(
+                    children: [
+                      FilterChip(
+                        label: const Text('Online Now'),
+                        selected: _onlineOnly,
+                        selectedColor: const Color(0xFFFFD8C8),
+                        onSelected: (v) {
+                          setState(() => _onlineOnly = v);
+                          _load();
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('All'),
+                        selected: _genderFilter == null,
+                        onSelected: (_) {
+                          setState(() => _genderFilter = null);
+                          _load();
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      ChoiceChip(
+                        label: const Text('Female'),
+                        selected: _genderFilter == 'female',
+                        onSelected: (_) {
+                          setState(() => _genderFilter = 'female');
+                          _load();
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      ChoiceChip(
+                        label: const Text('Male'),
+                        selected: _genderFilter == 'male',
+                        onSelected: (_) {
+                          setState(() => _genderFilter = 'male');
+                          _load();
+                        },
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: const Text('Female'),
-                    selected: _genderFilter == 'female',
-                    onSelected: (_) {
-                      setState(() => _genderFilter = 'female');
-                      _load();
-                    },
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: const Text('Male'),
-                    selected: _genderFilter == 'male',
-                    onSelected: (_) {
-                      setState(() => _genderFilter = 'male');
-                      _load();
-                    },
-                  ),
-                ],
-              ),
+                ),
+              ],
             );
           }
 
@@ -388,7 +504,28 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 6),
+                if (online)
+                  IconButton(
+                    tooltip: 'Telpon $name',
+                    icon: const Icon(Icons.call, color: kHitMeUpOrange, size: 22),
+                    onPressed: () {
+                      final myName = (_me?['display_name']?.toString().isNotEmpty == true)
+                          ? _me!['display_name'].toString()
+                          : (_me?['username']?.toString() ?? 'Me');
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => VoiceCallScreen(
+                            peerUserId: peerId,
+                            peerName: name,
+                            myName: myName,
+                            isCaller: true,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: () => _tapHey(p),
