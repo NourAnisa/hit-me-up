@@ -19,6 +19,31 @@ workflows:
             flutter create . --platforms=android --org com.openqris.otterchat
           fi
           flutter pub get
+          flutter pub upgrade
+          # Prevent AGP/plugin lintVitalAnalyzeRelease failures in third-party plugins (e.g. image_picker_android)
+          if [ -f "android/build.gradle.kts" ]; then
+            cat << 'EOF' >> android/build.gradle.kts
+
+          subprojects {
+              tasks.configureEach {
+                  if (name.contains("lintVital", ignoreCase = true)) {
+                      enabled = false
+                  }
+              }
+          }
+          EOF
+          elif [ -f "android/build.gradle" ]; then
+            cat << 'EOF' >> android/build.gradle
+
+          subprojects {
+              tasks.configureEach {
+                  if (name.toLowerCase().contains("lintvital")) {
+                      enabled = false
+                  }
+              }
+          }
+          EOF
+          fi
       - name: Build lightweight Play Store App Bundle (.aab) and Test APK (.apk)
         script: |
           cd mobile
