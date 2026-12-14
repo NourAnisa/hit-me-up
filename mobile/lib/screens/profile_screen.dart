@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../data/countries.dart';
 import '../main.dart';
 import '../services/api_client.dart';
 
@@ -31,7 +32,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _load();
   }
 
-  static const _validCountries = {'ID', 'JP', 'US', 'MY'};
   static const _validGenders = {'unspecified', 'female', 'male', 'other'};
   static const _validMbtis = {
     '', 'ENFP', 'INFP', 'INFJ', 'ENFJ', 'ENTP', 'INTP', 'INTJ', 'ENTJ',
@@ -48,7 +48,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {
         _displayName.text = me['display_name']?.toString() ?? me['username']?.toString() ?? '';
         _bio.text = me['bio']?.toString() ?? '';
-        _country = _validCountries.contains(cc) ? cc : 'ID';
+        _country = kCountries.containsKey(cc) ? cc : 'ID';
         _gender = _validGenders.contains(g) ? g : 'unspecified';
         _mbti = _validMbtis.contains(m) ? m : '';
         _avatarUrl = me['avatar_url']?.toString();
@@ -58,6 +58,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
       });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _pickCountry() async {
+    final searchCtrl = TextEditingController();
+    final entries = kCountries.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final q = searchCtrl.text.trim().toLowerCase();
+          final filtered = q.isEmpty
+              ? entries
+              : entries
+                  .where((e) => e.value.toLowerCase().contains(q) || e.key.toLowerCase().contains(q))
+                  .toList();
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.75,
+            maxChildSize: 0.92,
+            builder: (_, scrollCtrl) => Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: TextField(
+                    controller: searchCtrl,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Cari negara (249 negara)...',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onChanged: (_) => setModalState(() {}),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    controller: scrollCtrl,
+                    itemCount: filtered.length,
+                    itemBuilder: (_, i) {
+                      final e = filtered[i];
+                      return ListTile(
+                        title: Text(e.value),
+                        trailing: Text(e.key, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+                        selected: e.key == _country,
+                        onTap: () => Navigator.pop(ctx, e.key),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _country = picked);
     }
   }
 
@@ -280,16 +339,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
                         ),
                         const SizedBox(height: 10),
-                        DropdownButtonFormField<String>(
-                          initialValue: _country,
-                          decoration: const InputDecoration(labelText: 'Country', border: OutlineInputBorder()),
-                          items: const [
-                            DropdownMenuItem(value: 'ID', child: Text('Indonesia (ID)')),
-                            DropdownMenuItem(value: 'JP', child: Text('Japan (JP)')),
-                            DropdownMenuItem(value: 'US', child: Text('United States (US)')),
-                            DropdownMenuItem(value: 'MY', child: Text('Malaysia (MY)')),
-                          ],
-                          onChanged: (v) => setState(() => _country = v ?? 'ID'),
+                        InkWell(
+                          onTap: _pickCountry,
+                          child: InputDecorator(
+                            decoration: const InputDecoration(
+                              labelText: 'Country (249 negara)',
+                              border: OutlineInputBorder(),
+                              suffixIcon: Icon(Icons.search),
+                            ),
+                            child: Text('${kCountries[_country] ?? _country} ($_country)'),
+                          ),
                         ),
                         const SizedBox(height: 10),
                         DropdownButtonFormField<String>(
@@ -348,7 +407,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(height: 10),
                         _InfoRow(label: 'MBTI', value: _mbti.isEmpty ? '-' : _mbti),
                         const SizedBox(height: 10),
-                        _InfoRow(label: 'Country', value: _country),
+                        _InfoRow(label: 'Country', value: '${kCountries[_country] ?? _country} ($_country)'),
                         const SizedBox(height: 10),
                         _InfoRow(label: 'Hey!', value: '$_heyCount Times'),
                       ],
