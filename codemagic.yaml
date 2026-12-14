@@ -20,6 +20,18 @@ workflows:
           fi
           flutter pub get
           flutter pub upgrade
+          # Generate Otter launcher icons for Android (adaptive) & iOS
+          dart run flutter_launcher_icons
+          # Ensure INTERNET permission and clean app label in release AndroidManifest.xml
+          python3 -c '
+          import re
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p, encoding="utf-8").read()
+          s = re.sub(r"android:label=\"[^\"]*\"", "android:label=\"Hit Me Up\"", s, count=1)
+          if "android.permission.INTERNET" not in s:
+              s = s.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <application", 1)
+          open(p, "w", encoding="utf-8").write(s)
+          '
           # Prevent AGP/plugin lintVitalAnalyzeRelease failures in third-party plugins (e.g. image_picker_android)
           if [ -f "android/build.gradle.kts" ]; then
             cat << 'EOF' >> android/build.gradle.kts
@@ -85,6 +97,8 @@ workflows:
             flutter create . --platforms=ios --org com.openqris.otterchat
           fi
           flutter pub get
+          flutter pub upgrade
+          dart run flutter_launcher_icons
       - name: Build lightweight iOS Release (unsigned; enable signing in Codemagic UI for App Store)
         script: |
           cd mobile
