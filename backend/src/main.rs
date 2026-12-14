@@ -1,0 +1,87 @@
+mod auth;
+mod config;
+mod error;
+mod models;
+mod routes;
+mod state;
+mod ws;
+
+use std::net::SocketAddr;
+
+use axum::{
+    Router,
+    routing::{get, post},
+};
+use sqlx::postgres::PgPoolOptions;
+use tower_http::{
+    cors::{Any, CorsLayer},
+    trace::TraceLayer,
+};
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+
+use crate::{config::Config, state::AppState};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    dotenvy::dotenv().ok();
+
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "hitmeup_backend=info,tower_http=info".into()),
+        )
+        .with(tracing_subscriber::fmt::layer())
+        .init();
+
+    let config = Config::from_env()?;
+    let db = PgPoolOptions::new()
+        .max_connections(10)
+        .connect(&config.database_url)
+        .await?;
+
+    let addr: SocketAddr = format!("{}:{}", config.host, config.port).parse()?;
+    let state = AppState::new(db, config);
+
+    let app = Router::new()
+        .route("/healthz", get(routes::health::healthz))
+        .route("/ws", get(ws::ws_handler))
+        // Profile & Discovery
+        .route(
+            "/api/v1/me",
+            get(routes::profiles::get_me)
+                .patch(routes::profiles::update_me)
+                .delete(routes::profiles::delete_me),
+        )
+        .route("/api/v1/users/discover", get(routes::profiles::discover_users))
+        // Conversations & Messages
+        .route(
+            "/api/v1/conversations",
+            get(routes::chat::list_conversations).post(routes::chat::get_or_create_conversation),
+        )
+        .route(
+            "/api/v1/conversations/{id}/messages",
+            get(routes::chat::list_messages).post(routes::chat::send_message),
+        )
+        // Safety & Store Compliance (Block & Report)
+        .route("/api/v1/blocks", get(routes::safety::list_blocks))
+        .route(
+            "/api/v1/blocks/{user_id}",
+            post(routes::safety::block_user).delete(routes::safety::unblock_user),
+        )
+        .route("/api/v1/reports", post(routes::safety::create_report))
+        // Mini-Games (Catch Otter, Gun Strike, Find Me)
+        .route("/api/v1/games/scores", post(routes::games::submit_score))
+        .route(
+            "/api/v1/games/leaderboard/{game_type}",
+            get(routes::games::leaderboard),
+        )
+        .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any))
+        .layer(TraceLayer::new_for_http())
+        .with_state(state);
+
+    tracing::info!("Hit Me Up Rust backend listening on http://{addr}");
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    axum::serve(listener, app).await?;
+
+    Ok(())
+}
